@@ -1,6 +1,7 @@
 /** Path and file shaping for the sealed editor. No network, no secrets. */
 
 export const LAB_PATH = 'src/data/lab.json';
+export const VISIBILITY_PATH = 'src/data/folder-visibility.json';
 export const WRITINGS_FOLDER = 'writings';
 
 /**
@@ -67,7 +68,7 @@ export const FOLDER_LABELS = Object.freeze({
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const KNOWN_FRONTMATTER = new Set(['title', 'description', 'date', 'private']);
-export const NOTE_FRONTMATTER = new Set(['title', 'description']);
+export const NOTE_FRONTMATTER = new Set(['title', 'description', 'private']);
 const ICONS = new Set([
   'brain', 'lines', 'shield', 'art', 'nodes', 'chart', 'wave', 'bloom',
   'plus', 'dash', 'bookmark', 'die', 'cube', 'book',
@@ -83,6 +84,76 @@ function isAllowlistedFolder(folder) {
   if (folder === WRITINGS_FOLDER) return true;
   if (!NOTE_FOLDERS.includes(folder)) return false;
   return folder.split('/').every((part) => SLUG.test(part));
+}
+
+/** Built-in default before folder-visibility.json overrides it. */
+export function defaultFolderPrivate(folder) {
+  if (folder === WRITINGS_FOLDER) return false;
+  const root = String(folder ?? '').split('/')[0];
+  return PRIVATE_NOTE_FOLDERS.includes(folder) || PRIVATE_NOTE_FOLDERS.includes(root);
+}
+
+export function folderIsPrivate(folder, config) {
+  const override = config && config.folders ? config.folders[folder] : undefined;
+  if (override === true || override === false) return override;
+  return defaultFolderPrivate(folder);
+}
+
+/** true / false are explicit. null means the file inherits the folder. */
+export function resolvePrivate(explicit, folderPrivate) {
+  if (explicit === true) return true;
+  if (explicit === false) return false;
+  return folderPrivate === true;
+}
+
+function visibilityLine(chosen, folderPrivate) {
+  if (chosen !== true && chosen !== false) return null;
+  if (chosen === (folderPrivate === true)) return null;
+  return chosen ? 'private: true' : 'private: false';
+}
+
+export function sanitizeFolderVisibility(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    return { error: 'Folder visibility needs a folders object.' };
+  }
+  const map = input.folders;
+  if (!map || typeof map !== 'object' || Array.isArray(map)) {
+    return { error: 'Folder visibility needs a folders object.' };
+  }
+  /** @type {Record<string, boolean>} */
+  const folders = {};
+  for (const [key, value] of Object.entries(map)) {
+    if (!isAllowlistedFolder(key)) return { error: 'That folder is not editable.' };
+    if (value !== true && value !== false) return { error: 'Visibility must be public or private.' };
+    if (value !== defaultFolderPrivate(key)) folders[key] = value;
+  }
+  return { config: { folders } };
+}
+
+export function parseFolderVisibility(text) {
+  try {
+    return sanitizeFolderVisibility(JSON.parse(String(text ?? '')));
+  } catch {
+    return { error: 'folder-visibility.json is not valid JSON.' };
+  }
+}
+
+export function setFolderVisibility(config, folder, isPrivate) {
+  if (!isAllowlistedFolder(folder)) return { error: 'That folder is not editable.' };
+  if (isPrivate !== true && isPrivate !== false) return { error: 'Visibility must be public or private.' };
+  const folders = { ...(config && config.folders ? config.folders : {}) };
+  if (isPrivate === defaultFolderPrivate(folder)) delete folders[folder];
+  else folders[folder] = isPrivate;
+  return sanitizeFolderVisibility({ folders });
+}
+
+export function formatFolderVisibility(config) {
+  const cleaned = sanitizeFolderVisibility(config || { folders: {} });
+  const folders = cleaned.config ? cleaned.config.folders : {};
+  /** @type {Record<string, boolean>} */
+  const ordered = {};
+  for (const key of Object.keys(folders).sort()) ordered[key] = folders[key];
+  return `${JSON.stringify({ folders: ordered }, null, 2)}\n`;
 }
 
 export function writingFilePath(slug) {
@@ -108,7 +179,7 @@ export function pageFilePath(folder, slug, extension = 'md') {
 }
 
 export function isAllowedWritePath(path) {
-  if (path === LAB_PATH) return true;
+  if (path === LAB_PATH || path === VISIBILITY_PATH) return true;
   if (typeof path !== 'string') return false;
   if (path.includes('..') || path.includes('\\') || path.includes('\0') || path.includes('//') || path.includes('%')) {
     return false;
@@ -167,7 +238,7 @@ export function parseWriting(text, known = KNOWN_FRONTMATTER) {
     title: data.title || '',
     date: data.date || '',
     description: data.description || '',
-    private: data.private === 'true',
+    private: data.private === 'true' ? true : data.private === 'false' ? false : null,
     body,
     extra,
   };
@@ -192,7 +263,7 @@ function validDate(value) {
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
-export function buildWritingMarkdown(input) {
+export function buildWritingMarkdown(input, folderPrivate = false) {
   if (!input || typeof input !== 'object') return { error: 'Missing writing.' };
   const title = cleanLine(input.title, 180);
   if (title === null) return { error: 'Keep the title under 180 characters.' };
@@ -211,7 +282,8 @@ export function buildWritingMarkdown(input) {
 
   const lines = ['---', `title: ${JSON.stringify(title)}`, `date: ${JSON.stringify(date)}`];
   if (description) lines.push(`description: ${JSON.stringify(description)}`);
-  if (input.private === true) lines.push('private: true');
+  const visibility = visibilityLine(input.private, folderPrivate);
+  if (visibility) lines.push(visibility);
   if (Array.isArray(input.extra)) {
     for (const line of input.extra) {
       if (typeof line !== 'string' || line.length > 200 || /[\r\n]/.test(line)) continue;
@@ -242,13 +314,16 @@ function extraLines(input, known) {
   return lines;
 }
 
-export function buildNoteMarkdown(input) {
+export function buildNoteMarkdown(input, folderPrivate = false) {
   if (!input || typeof input !== 'object') return { error: 'Missing page.' };
   const title = cleanLine(input.title, 180);
   if (title === null) return { error: 'Keep the title under 180 characters.' };
   if (!title) return { error: 'Add a title.' };
   const description = cleanLine(input.description ?? '', 400);
   if (description === null) return { error: 'Keep the description under 400 characters.' };
+  if (input.private !== true && input.private !== false && input.private != null) {
+    return { error: 'Visibility must be public or private.' };
+  }
   let body = String(input.body ?? '').replace(/\r\n/g, '\n');
   if (body.includes('\0')) return { error: 'The page contains an unsupported character.' };
   if (body.length > 200_000) return { error: 'That page is too long.' };
@@ -256,6 +331,8 @@ export function buildNoteMarkdown(input) {
 
   const lines = ['---', `title: ${JSON.stringify(title)}`];
   if (description) lines.push(`description: ${JSON.stringify(description)}`);
+  const visibility = visibilityLine(input.private, folderPrivate);
+  if (visibility) lines.push(visibility);
   lines.push(...extraLines(input, NOTE_FRONTMATTER));
   lines.push('---', '', body);
   return { text: lines.join('\n') };
@@ -266,9 +343,10 @@ export function parsePage(text, folder) {
   return parseWriting(text, known);
 }
 
-export function buildPageMarkdown(folder, input) {
-  if (folder === WRITINGS_FOLDER) return buildWritingMarkdown(input);
-  return buildNoteMarkdown(input);
+export function buildPageMarkdown(folder, input, folderPrivate) {
+  const inherited = folderPrivate === true || folderPrivate === false ? folderPrivate : defaultFolderPrivate(folder);
+  if (folder === WRITINGS_FOLDER) return buildWritingMarkdown(input, inherited);
+  return buildNoteMarkdown(input, inherited);
 }
 
 function normalizeHeading(value) {

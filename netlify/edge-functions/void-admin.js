@@ -5,13 +5,19 @@
 import { requireAdmin } from '../edge-shared/void-auth.js';
 import {
   LAB_PATH,
+  VISIBILITY_PATH,
   WRITINGS_FOLDER,
   buildPageMarkdown,
+  folderIsPrivate,
+  formatFolderVisibility,
   formatLab,
   isAllowedWritePath,
   pageFilePath,
+  parseFolderVisibility,
   parsePage,
+  resolvePrivate,
   sanitizeLabEntries,
+  setFolderVisibility,
 } from '../edge-shared/admin-files.js';
 
 const REPO = 'Origin-pod/OriginByte';
@@ -161,7 +167,26 @@ async function getPage(token, branch, url) {
   if (!path) return json({ error: 'That folder or slug is not editable.' }, 400);
   const file = await readRepoFile(token, branch, path);
   if (!file) return json({ error: 'That page is not on the branch yet.' }, 404);
-  return json({ folder, slug, ext, path, ...parsePage(file.text, folder) });
+  const parsed = parsePage(file.text, folder);
+  const visibility = await visibilityConfig(token, branch);
+  const folderPrivate = folderIsPrivate(folder, visibility.config);
+  return json({
+    folder,
+    slug,
+    ext,
+    path,
+    ...parsed,
+    folderPrivate,
+    resolvedPrivate: resolvePrivate(parsed.private, folderPrivate),
+  });
+}
+
+async function visibilityConfig(token, branch) {
+  const file = await readRepoFile(token, branch, VISIBILITY_PATH);
+  if (!file) return { config: { folders: {} }, sha: undefined };
+  const parsed = parseFolderVisibility(file.text);
+  if (parsed.error) throw new Error(parsed.error);
+  return { config: parsed.config, sha: file.sha };
 }
 
 async function putPageValue(token, branch, value) {
@@ -171,7 +196,8 @@ async function putPageValue(token, branch, value) {
   if (!ext) return json({ error: 'New pages are Markdown (.md) files.' }, 400);
   const path = pageFilePath(folder, value.slug, ext);
   if (!path) return json({ error: 'That folder or slug is not editable.' }, 400);
-  const markdown = buildPageMarkdown(folder, value);
+  const visibility = await visibilityConfig(token, branch);
+  const markdown = buildPageMarkdown(folder, value, folderIsPrivate(folder, visibility.config));
   if (markdown.error) return json({ error: markdown.error }, 400);
   const existing = await readRepoFile(token, branch, path);
   if (create && existing) return json({ error: 'A page with that name already exists in that folder.' }, 409);
@@ -254,6 +280,37 @@ async function putLab(token, branch, request) {
   });
 }
 
+async function getFolders(token, branch) {
+  const visibility = await visibilityConfig(token, branch);
+  return json({ folders: visibility.config.folders });
+}
+
+async function putFolders(token, branch, request) {
+  const body = await readJson(request);
+  if (body.error) return json({ error: body.error }, 400);
+  const visibility = await visibilityConfig(token, branch);
+  const next = setFolderVisibility(visibility.config, body.value.folder, body.value.private);
+  if (next.error) return json({ error: next.error }, 400);
+  const result = await writeRepoFile(
+    token,
+    branch,
+    VISIBILITY_PATH,
+    formatFolderVisibility(next.config),
+    visibility.sha,
+    `Update folder visibility: ${String(body.value.folder || '').slice(0, 60)}`,
+  );
+  return json({
+    ok: true,
+    path: VISIBILITY_PATH,
+    folder: body.value.folder,
+    private: folderIsPrivate(body.value.folder, next.config),
+    folders: next.config.folders,
+    commitUrl: result.url,
+    commitSha: result.sha,
+    unchanged: result.unchanged,
+  });
+}
+
 async function route(request) {
   const token = Netlify.env.get('GITHUB_TOKEN') || '';
   if (!token) return missingToken();
@@ -262,7 +319,12 @@ async function route(request) {
 
   const url = new URL(request.url);
   const pathname = url.pathname.replace(/\/$/, '');
-  const routes = new Set(['/api/void-admin/writing', '/api/void-admin/page', '/api/void-admin/lab']);
+  const routes = new Set([
+    '/api/void-admin/writing',
+    '/api/void-admin/page',
+    '/api/void-admin/lab',
+    '/api/void-admin/folders',
+  ]);
   if (routes.has(pathname) && request.method !== 'GET' && request.method !== 'PUT') {
     return json({ error: 'Use GET or PUT.' }, 405);
   }
@@ -272,6 +334,8 @@ async function route(request) {
   if (pathname === '/api/void-admin/writing' && request.method === 'PUT') return putWriting(token, branch, request);
   if (pathname === '/api/void-admin/lab' && request.method === 'GET') return getLab(token, branch);
   if (pathname === '/api/void-admin/lab' && request.method === 'PUT') return putLab(token, branch, request);
+  if (pathname === '/api/void-admin/folders' && request.method === 'GET') return getFolders(token, branch);
+  if (pathname === '/api/void-admin/folders' && request.method === 'PUT') return putFolders(token, branch, request);
   return new Response('Not found', {
     status: 404,
     headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
@@ -290,5 +354,5 @@ export default async (request, context) => {
 };
 
 export const config = {
-  path: ['/api/void-admin/writing', '/api/void-admin/page', '/api/void-admin/lab'],
+  path: ['/api/void-admin/writing', '/api/void-admin/page', '/api/void-admin/lab', '/api/void-admin/folders'],
 };

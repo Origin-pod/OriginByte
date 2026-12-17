@@ -2,12 +2,11 @@
 import { getCollection } from 'astro:content';
 import IndexLayout from '../../layouts/IndexLayout.astro';
 import SiteFooter from '../../components/chrome/SiteFooter.astro';
-import { isPrivateDocId, isPrivateShelf } from '../../data/private';
 import { shelfMeta, shelfOrder, swatches } from '../../data/shelves';
 
 const docs = await getCollection('docs', (entry) => {
   const id = String(entry.id).replace(/\.mdx?$/, '');
-  return id.startsWith('notes/') && !id.endsWith('/index') && id !== 'notes' && !isPrivateDocId(id) && !entry.data.draft;
+  return id.startsWith('notes/') && !id.endsWith('/index') && id !== 'notes' && !entry.data.draft;
 });
 
 const byShelf = new Map<string, { id: string; title: string; href: string }[]>();
@@ -22,8 +21,8 @@ for (const entry of docs) {
 for (const list of byShelf.values()) list.sort((a, b) => a.title.localeCompare(b.title));
 
 const ids = [
-  ...shelfOrder.filter((id) => byShelf.has(id) && !isPrivateShelf(id)),
-  ...[...byShelf.keys()].filter((id) => !shelfOrder.includes(id) && !isPrivateShelf(id)),
+  ...shelfOrder.filter((id) => byShelf.has(id)),
+  ...[...byShelf.keys()].filter((id) => !shelfOrder.includes(id)),
 ];
 
 const noteCount = docs.length;

@@ -16,115 +16,99 @@ function safeJson(value) {
 }
 
 const CSS = `
-  :root { color-scheme: light dark; }
-  body { margin: 0; font: 15px/1.55 ui-sans-serif, system-ui, sans-serif; background: #fbfbfa; color: #5f5e5a; }
-  main { max-width: 720px; margin: 0 auto; padding: 64px 24px 96px; }
-  a { color: #0d0d0d; text-decoration: none; }
+  :root { color-scheme: light dark; --bg: #fbfbfa; --ink: #141413; --txt: #5c5b57; --faint: #8a8680; --hair: rgba(0,0,0,.08); --line: rgba(0,0,0,.14); --sans: "Public Sans", ui-sans-serif, system-ui, sans-serif; --serif: "Newsreader", "Iowan Old Style", Georgia, serif; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--txt); font: 15px/1.55 var(--sans); }
+  main { max-width: 720px; margin: 0 auto; padding: 72px 28px 120px; }
+  main.doc { max-width: 680px; }
+  a { color: var(--ink); text-decoration: none; }
   a:hover { color: #d63c00; }
-  h1 { margin: 0; font: 400 44px/1.05 Georgia, "Iowan Old Style", serif; letter-spacing: -0.025em; color: #0d0d0d; }
-  h2 { margin: 0; font: 500 14px/1.4 ui-sans-serif, system-ui, sans-serif; color: #0d0d0d; }
-  button, select { font: inherit; color: inherit; }
+  button, select, input, textarea { font: inherit; color: inherit; }
   button { background: none; border: 0; padding: 0; cursor: pointer; }
   [hidden] { display: none !important; }
-  .nav { margin: 0 0 28px; font-size: 13px; }
-  .nav a { color: #6b6b69; }
-  .kicker { margin: 0 0 10px; font: 11px/1 ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; color: #8a8a86; }
-  .lede { margin: 14px 0 0; max-width: 46ch; font-size: 15.5px; color: #6b6b69; }
-  .topbar { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; }
-  .add { flex: none; height: 36px; padding: 0 16px; border-radius: 99px; background: #0d0d0d; color: #f7f6f3; font-size: 14px; }
-  .add:hover { background: #d63c00; }
-  .sh { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; margin: 40px 0 0; }
-  .sh .count, .meta, .hint, .when { color: #8a8a86; }
-  .sh .count, .meta, .when { font: 12px/1.4 ui-monospace, monospace; }
-  .hint { margin: 8px 0 0; font-size: 13px; }
-  .textbtn { font-size: 13px; color: #6b6b69; }
+  h1, .title { margin: 0; width: 100%; border: 0; outline: none; background: transparent; padding: 0; font: 400 46px/1.08 var(--serif); letter-spacing: -0.03em; color: var(--ink); }
+  h2 { margin: 0; font: 500 14px/1.3 var(--sans); color: var(--ink); }
+  .kicker { margin: 0 0 10px; font: 11px/1 ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
+  .lede { margin: 18px 0 0; max-width: 42em; color: var(--faint); }
+  .top { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; }
+  .add { flex: none; font-size: 14px; color: var(--ink); border-bottom: 1px solid var(--ink); padding-bottom: 2px; background: none; }
+  .add:hover { color: #d63c00; border-color: #d63c00; }
+  .sh { display: flex; align-items: center; gap: 18px; margin: 48px 0 0; }
+  .sh h2 { margin-right: auto; }
+  .count, .when, .path { color: var(--faint); font: 12px/1.4 ui-monospace, monospace; }
+  .path { margin: 10px 0 0; }
+  ul.entries { list-style: none; margin: 10px 0 0; padding: 0; }
+  ul.entries > li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 8px 18px; align-items: baseline; border-top: 1px solid var(--hair); padding: 12px 0; }
+  ul.entries > li:last-child { border-bottom: 1px solid var(--hair); }
+  ul.entries.notes > li { grid-template-columns: minmax(0, 1fr) auto auto; }
+  ul.entries a.title-link { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .textbtn { font-size: 13px; color: var(--faint); }
   .textbtn:hover { color: #d63c00; }
-  ul.entries { list-style: none; margin: 8px 0 0; padding: 0; }
-  ul.entries > li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 8px 16px; align-items: baseline; border-top: 1px solid rgba(0,0,0,.075); padding: 11px 0; }
-  ul.entries > li:last-child { border-bottom: 1px solid rgba(0,0,0,.075); }
-  ul.entries.notes > li { grid-template-columns: minmax(0, 1fr) auto; }
-  ul.entries.lab > li { grid-template-columns: minmax(0, 1fr) auto auto auto; }
-  ul.entries a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .lab-main { display: grid; gap: 2px; min-width: 0; }
-  .lab-main a { white-space: normal; }
-  .lab-main .d { color: #8a8a86; font-size: 13px; }
-  .badge { font: 11px/1 ui-monospace, monospace; letter-spacing: .04em; color: #8a8a86; }
-  .badge.private { color: #3f3f3c; border: 1px solid rgba(0,0,0,.18); border-radius: 99px; padding: 3px 7px; }
-  h2 .badge { margin-left: 8px; font-weight: 400; vertical-align: 1px; }
-  .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 22px; }
-  .choices button { text-align: left; border: 1px solid rgba(0,0,0,.12); padding: 16px; }
-  .choices button b { display: block; color: #0d0d0d; font-weight: 500; font-size: 15px; }
-  .choices button span { display: block; margin-top: 6px; color: #8a8a86; font-size: 13px; font-weight: 400; line-height: 1.45; }
-  .choices button[aria-pressed="true"] { border-color: #0d0d0d; background: rgba(0,0,0,.025); }
-  label, .label { display: block; margin: 16px 0 4px; font-size: 12px; color: #8a8a86; }
-  input[type="text"], input[type="url"], select { width: 100%; box-sizing: border-box; border: 0; border-bottom: 1px solid rgba(0,0,0,.16); background: transparent; color: #0d0d0d; font: inherit; padding: 8px 0; border-radius: 0; outline: none; }
-  select { cursor: pointer; }
-  input::placeholder { color: #b0afa9; }
-  input:focus, textarea:focus, select:focus { border-color: #0d0d0d; }
-  input[readonly], select:disabled { color: #8a8a86; }
-  .fields { max-width: 520px; }
-  .compose { margin-top: 28px; }
-  .rowline { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
-  .vis, .toolbar, .pane-toggle { display: flex; flex-wrap: wrap; gap: 6px; }
-  .vis { margin-top: 8px; }
-  .toolbar { margin-top: 16px; }
-  .pane-toggle { display: none; margin: 12px 0; }
-  .vis button, .toolbar button, .pane-toggle button { border: 1px solid rgba(0,0,0,.14); border-radius: 99px; padding: 4px 10px; font-size: 12px; color: #3c3c3a; }
-  .vis button[aria-pressed="true"], .pane-toggle button[aria-pressed="true"] { border-color: #0d0d0d; color: #0d0d0d; }
-  .panes { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; align-items: start; margin-top: 8px; }
-  textarea { width: 100%; box-sizing: border-box; min-height: 340px; resize: vertical; border: 1px solid rgba(0,0,0,.12); background: transparent; color: #1c1c1a; font: 13.5px/1.55 ui-monospace, monospace; padding: 12px 14px; border-radius: 0; outline: none; }
-  .preview-wrap { min-height: 340px; border-left: 1px solid rgba(0,0,0,.08); padding-left: 18px; }
-  .preview { min-height: 280px; }
-  .preview h1, .preview h2, .preview h3, .prose h1 { font-family: Georgia, "Iowan Old Style", serif; font-weight: 400; color: #0d0d0d; letter-spacing: -0.02em; }
-  .preview h1, .prose h1 { font-size: 32px; line-height: 1.1; margin: 0 0 12px; }
-  .preview h2, .prose h2 { font-size: 26px; margin: 1.2em 0 .4em; }
-  .preview h3, .prose h3 { font-size: 18px; margin: 1.1em 0 .35em; }
-  .preview p, .prose p { margin: 0 0 1em; }
-  .preview ul, .prose ul { margin: 0 0 1em; padding-left: 1.2em; }
-  .preview blockquote, .prose blockquote { margin: 0 0 1em; padding-left: 14px; border-left: 2px solid rgba(0,0,0,.16); }
-  pre { overflow: auto; padding: 12px 14px; background: #151515; color: #eee; }
-  code { font-family: ui-monospace, monospace; font-size: 0.9em; }
-  .save { margin-top: 16px; background: #0d0d0d; color: #f7f6f3; border-radius: 99px; padding: 8px 16px; font-size: 14px; }
-  .save:disabled { opacity: .45; cursor: default; }
-  .form-actions { display: flex; align-items: center; gap: 14px; margin-top: 16px; }
-  .form-actions .save { margin-top: 0; }
-  .status { min-height: 1.4em; margin: 12px 0 0; font-size: 14px; }
+  .badge, .pill { font: 11px/1 var(--sans); letter-spacing: .03em; color: var(--faint); border: 1px solid var(--line); border-radius: 99px; padding: 4px 8px; }
+  .badge.private, .pill.private { color: var(--ink); }
+  .seg { display: inline-flex; gap: 14px; align-items: baseline; }
+  .seg button { font-size: 13px; color: #b0aea8; padding: 0 0 2px; border-bottom: 1px solid transparent; }
+  .seg button[aria-pressed="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+  .choices { display: grid; gap: 0; margin-top: 36px; border-top: 1px solid var(--hair); }
+  .choices button { text-align: left; padding: 18px 0; border-bottom: 1px solid var(--hair); }
+  .choices button b { display: block; color: var(--ink); font-weight: 500; }
+  .choices button span { display: block; margin-top: 4px; color: var(--faint); font-size: 13px; }
+  .bar { display: flex; align-items: center; gap: 16px; margin: 0 0 48px; font-size: 13px; color: var(--faint); }
+  .bar .grow { flex: 1; }
+  .bar .save { color: var(--ink); border-bottom: 1px solid var(--ink); padding-bottom: 1px; }
+  .mode { display: inline-flex; gap: 12px; }
+  .mode button[aria-pressed="true"] { color: var(--ink); }
+  .meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 22px; margin-top: 26px; padding-top: 14px; border-top: 1px solid var(--hair); font-size: 13px; color: var(--faint); }
+  .meta .k { margin-right: 6px; }
+  .meta input, .meta select { border: 0; outline: none; background: transparent; color: var(--ink); padding: 0; }
+  .meta select { cursor: pointer; }
+  .meta input#slug { width: 16ch; }
+  .meta input#date, .meta input#read-date { width: 11ch; font-family: ui-monospace, monospace; font-size: 12px; }
+  .fmt { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin-top: 32px; padding: 8px 0; border-top: 1px solid var(--hair); border-bottom: 1px solid var(--hair); }
+  .fmt button { font-size: 13px; color: var(--faint); }
+  .fmt button:hover { color: var(--ink); }
+  .fmt button[data-fmt="bold"] { font-weight: 650; }
+  .fmt button[data-fmt="italic"] { font-family: var(--serif); font-style: italic; }
+  textarea.body { display: block; width: 100%; margin: 0; padding: 28px 0 64px; border: 0; outline: none; resize: none; overflow: hidden; background: transparent; color: #2c2b28; font: 400 18px/1.7 var(--serif); min-height: 55vh; }
+  .prose { font: 400 18px/1.7 var(--serif); color: #3a3936; }
+  .prose h1 { font: 400 46px/1.08 var(--serif); letter-spacing: -0.03em; color: var(--ink); margin: 0 0 28px; }
+  .prose h2 { font: 500 22px/1.3 var(--sans); color: var(--ink); margin: 1.5em 0 .45em; }
+  .prose h3 { font: 500 16px/1.35 var(--sans); color: var(--ink); margin: 1.3em 0 .35em; }
+  .prose p { margin: 0 0 1em; }
+  .prose a { background: linear-gradient(currentColor, currentColor) 0 100% / 100% 1px no-repeat; }
+  .prose ul, .prose ol { margin: 0 0 1em; padding-left: 1.15em; }
+  .prose blockquote { margin: 0 0 1em; padding-left: 16px; border-left: 1px solid var(--line); color: #6d6c68; }
+  .prose code { font-family: ui-monospace, monospace; font-size: .86em; }
+  .prose pre { overflow: auto; margin: 0 0 1em; padding: 16px 18px; background: #161615; color: #f4f3ef; font: 13px/1.55 ui-monospace, monospace; }
+  .prose pre code { font-size: inherit; }
+  .status { min-height: 1.4em; margin: 18px 0 0; font-size: 14px; color: var(--faint); }
   .status.err { color: #9a3412; }
   .status.ok { color: #3f4a38; }
-  .status a { text-decoration: underline; text-underline-offset: 2px; }
-  @media (max-width: 800px) {
-    main { padding: 40px 20px 72px; }
-    h1 { font-size: 36px; }
-    .topbar { align-items: flex-start; }
-    .choices { grid-template-columns: 1fr; }
-    .pane-toggle { display: flex; }
-    .panes { grid-template-columns: 1fr; }
-    .preview-wrap { border-left: 0; padding-left: 0; border-top: 1px solid rgba(0,0,0,.08); padding-top: 12px; }
-    .panes[data-show="write"] .preview-wrap { display: none; }
-    .panes[data-show="preview"] .write { display: none; }
-    ul.entries > li, ul.entries.lab > li { grid-template-columns: minmax(0, 1fr) auto; }
-    .when, .meta, .badge:not(.private) { display: none; }
-    h2 .badge.private { display: inline; }
+  .status a, .status button { color: inherit; border-bottom: 1px solid currentColor; }
+  .lab-main { display: grid; gap: 2px; min-width: 0; }
+  .lab-main .d, .hint { color: var(--faint); font-size: 13px; }
+  .link-fields { max-width: 36em; margin-top: 8px; }
+  .link-fields label { display: block; margin: 18px 0 4px; font-size: 12px; color: var(--faint); }
+  .link-fields input, .link-fields select { width: 100%; border: 0; border-bottom: 1px solid var(--hair); background: transparent; color: var(--ink); padding: 8px 0; outline: none; border-radius: 0; }
+  .link-fields input:focus, .link-fields select:focus { border-bottom-color: var(--ink); }
+  @media (max-width: 700px) {
+    main, main.doc { padding: 40px 20px 88px; }
+    h1, .title, .prose h1 { font-size: 36px; }
+    ul.entries > li { grid-template-columns: minmax(0, 1fr) auto auto; }
+    .when { display: none; }
+    .bar { flex-wrap: wrap; }
   }
   @media (prefers-color-scheme: dark) {
-    body { background: #0f0f0e; color: #9b9a95; }
-    h1, h2, a, input[type="text"], input[type="url"], select, textarea, .preview h1, .preview h2, .preview h3, .prose h1, .choices button b { color: #f3f2ee; }
-    input::placeholder { color: #6f6e69; }
-    .nav a, .textbtn, .hint, .lede, .when, .lab-main .d, .badge, .sh .count, .meta, label, .label, .choices button span { color: #8d8c86; }
-    .badge.private { color: #f3f2ee; border-color: rgba(255,255,255,.22); }
-    ul.entries > li, .choices button, input[type="text"], input[type="url"], select, textarea, .vis button, .toolbar button, .pane-toggle button { border-color: rgba(255,255,255,.14); }
-    .preview-wrap { border-color: rgba(255,255,255,.08); }
-    .choices button[aria-pressed="true"] { border-color: #f3f2ee; background: rgba(255,255,255,.04); }
-    .vis button, .toolbar button, .pane-toggle button { color: #d9d8d2; }
-    .vis button[aria-pressed="true"], .pane-toggle button[aria-pressed="true"] { color: #f3f2ee; border-color: #f3f2ee; }
-    .add, .save { background: #f3f2ee; color: #141413; }
-    .add:hover { background: #ff6b3d; color: #140803; }
+    :root { --bg: #0f0f0e; --ink: #f3f2ee; --txt: #b1b0aa; --faint: #8d8c86; --hair: rgba(255,255,255,.08); --line: rgba(255,255,255,.16); }
+    textarea.body, .prose { color: #c8c7c1; }
+    .prose pre { background: #0a0a09; }
     .status.err { color: #e7a394; }
     .status.ok { color: #c5cbb8; }
+    a:hover, .textbtn:hover, .add:hover { color: #ff8a63; }
   }
 `;
 
-function shell(title, inner) {
+function shell(title, inner, doc) {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -135,15 +119,12 @@ function shell(title, inner) {
 <style>${CSS}</style>
 </head>
 <body>
-<main>
+<main${doc ? ' class="doc"' : ''}>
 ${inner}
 </main>
+<!--OB_EDITOR-->
 </body>
 </html>`;
-}
-
-export function renderArticle(title, inner) {
-  return shell(title, `<div class="prose">${inner}</div>`);
 }
 
 export function headingTexts(html) {
@@ -159,24 +140,40 @@ export function headingTexts(html) {
   );
 }
 
-const GROUP_LABEL = { here: 'here', ou: 'origin', sq: 'elsewhere' };
-
-function writingRows(pages) {
-  return pages
-    .map((post) => {
-      const badge = post.private ? '<span class="badge private">Private</span>' : '<span class="badge">Public</span>';
-      const when = post.date ? `<span class="when">${escape(post.date)}</span>` : '<span class="when"></span>';
-      return `<li><a href="${escape(post.href)}">${escape(post.title)}</a>${when}${badge}<button type="button" class="textbtn" data-edit-page="${escape(WRITINGS_FOLDER)}" data-slug="${escape(post.slug)}" data-ext="md">Edit</button></li>`;
-    })
-    .join('');
+function badge(isPrivate) {
+  return isPrivate
+    ? '<span class="badge private">Private</span>'
+    : '<span class="badge">Public</span>';
 }
 
-function noteRows(folder) {
+function shownPrivate(folder, page) {
+  if (page.private === true || page.private === false) return page.private;
+  return folder.private === true;
+}
+
+const GROUP_LABEL = { here: 'here', ou: 'origin', sq: 'elsewhere' };
+
+const FMT = `<div class="fmt" id="toolbar" role="toolbar" aria-label="Formatting">
+  <button type="button" data-fmt="bold">Bold</button>
+  <button type="button" data-fmt="italic">Italic</button>
+  <button type="button" data-fmt="h2">H2</button>
+  <button type="button" data-fmt="h3">H3</button>
+  <button type="button" data-fmt="link">Link</button>
+  <button type="button" data-fmt="code">Code</button>
+  <button type="button" data-fmt="quote">Quote</button>
+  <button type="button" data-fmt="list">List</button>
+</div>`;
+
+function fileRows(folder) {
+  const writings = folder.id === WRITINGS_FOLDER;
   return folder.pages
-    .map(
-      (page) =>
-        `<li><a href="${escape(page.href)}">${escape(page.title)}</a><button type="button" class="textbtn" data-edit-page="${escape(folder.id)}" data-slug="${escape(page.slug)}" data-ext="${escape(page.ext || 'md')}">Edit</button></li>`,
-    )
+    .map((page) => {
+      const priv = shownPrivate(folder, page);
+      const href = escape(page.href);
+      const edit = `${href}#edit`;
+      const when = writings ? `<span class="when">${escape(page.date || '')}</span>` : '';
+      return `<li><a class="title-link" href="${href}">${escape(page.title)}</a>${when}${badge(priv)}<a class="textbtn" href="${edit}">Edit</a></li>`;
+    })
     .join('');
 }
 
@@ -185,93 +182,112 @@ function labRows(lab) {
     .map((entry, index) => {
       const external = /^https?:\/\//i.test(entry.href);
       const attrs = external ? ' target="_blank" rel="noreferrer"' : '';
-      const group = GROUP_LABEL[entry.group] ? `<span class="meta">${escape(GROUP_LABEL[entry.group])}</span>` : '<span class="meta"></span>';
+      const group = GROUP_LABEL[entry.group] ? `<span class="when">${escape(GROUP_LABEL[entry.group])}</span>` : '<span class="when"></span>';
       return `<li><div class="lab-main"><a href="${escape(entry.href)}"${attrs}>${escape(entry.title)}</a><span class="d">${escape(entry.blurb || entry.href)}</span></div>${group}<button type="button" class="textbtn" data-lab-edit="${index}">Edit</button><button type="button" class="textbtn" data-lab-del="${index}">Delete</button></li>`;
     })
     .join('');
 }
 
+function folderToggle(folder) {
+  const priv = folder.private === true;
+  const id = escape(folder.id);
+  return `<div class="seg" role="group" aria-label="${escape(folder.label)} visibility">
+    <button type="button" data-folder="${id}" data-folder-private="false" aria-pressed="${priv ? 'false' : 'true'}">Public</button>
+    <button type="button" data-folder="${id}" data-folder-private="true" aria-pressed="${priv ? 'true' : 'false'}">Private</button>
+  </div>`;
+}
+
 function folderOptions(folders) {
-  const notes = folders.filter((folder) => folder.id !== WRITINGS_FOLDER);
-  const option = (folder) => `<option value="${escape(folder.id)}">${escape(folder.label)}</option>`;
-  const privateFolders = notes.filter((folder) => folder.private);
-  const publicFolders = notes.filter((folder) => !folder.private);
-  return [
-    `<option value="${WRITINGS_FOLDER}">Writings</option>`,
-    `<optgroup label="Private shelves">${privateFolders.map(option).join('')}</optgroup>`,
-    `<optgroup label="Note folders">${publicFolders.map(option).join('')}</optgroup>`,
-  ].join('');
+  const option = (folder) =>
+    `<option value="${escape(folder.id)}" data-private="${folder.private ? 'true' : 'false'}">${escape(folder.label)}</option>`;
+  return folders.map(option).join('');
 }
 
 function section(folder) {
-  if (folder.id === WRITINGS_FOLDER) {
-    return `<section>
-  <div class="sh"><h2>Writings</h2><span class="count">${folder.pages.length}</span></div>
-  <ul class="entries" data-folder-list="${escape(folder.id)}">${writingRows(folder.pages)}</ul>
-</section>`;
-  }
-  if (!folder.pages.length) return '';
-  const mark = folder.private ? ' <span class="badge private">Private</span>' : '';
+  if (!folder.pages.length && folder.id !== WRITINGS_FOLDER) return '';
+  const kind = folder.id === WRITINGS_FOLDER ? '' : ' notes';
   return `<section>
-  <div class="sh"><h2>${escape(folder.label)}${mark}</h2><span class="count">${folder.pages.length}</span></div>
-  <ul class="entries notes" data-folder-list="${escape(folder.id)}">${noteRows(folder)}</ul>
+  <div class="sh"><h2>${escape(folder.label)}</h2>${folderToggle(folder)}<span class="count">${folder.pages.length}</span></div>
+  <ul class="entries${kind}">${fileRows(folder)}</ul>
 </section>`;
+}
+
+export function renderReadPage(page) {
+  const priv = page.private === true;
+  const payload = { ...page };
+  delete payload.html;
+  const pill = priv ? 'Private' : 'Public';
+  const date = page.folder === WRITINGS_FOLDER
+    ? `<label id="date-wrap"><span class="k">Date</span><input id="read-date" type="text" inputmode="numeric" maxlength="10" spellcheck="false" value="${escape(page.date || '')}"></label>`
+    : '';
+  const inner = `<header class="bar" id="read-bar">
+  <a href="/api/void" id="back-shelves">← Shelves</a>
+  <button type="button" id="back-read" hidden>← Read</button>
+  <span class="pill${priv ? ' private' : ''}" id="vis-pill">${pill}</span>
+  <span class="grow"></span>
+  <button type="button" id="show-edit">Edit</button>
+  <button type="submit" class="save" id="save" form="edit-view" hidden>Save</button>
+</header>
+<article id="read-view" class="prose"><h1>${escape(page.title || 'Untitled')}</h1>${page.html || ''}</article>
+<form id="edit-view" autocomplete="off" hidden>
+  <input id="title" class="title" type="text" maxlength="180" value="${escape(page.title || '')}" aria-label="Title">
+  <div class="meta">
+    <span><span class="k">Folder</span>${escape(page.folderLabel || page.folder || '')}</span>
+    ${date}
+    <div class="seg" role="group" aria-label="Visibility">
+      <button type="button" id="vis-public" aria-pressed="${priv ? 'false' : 'true'}">Public</button>
+      <button type="button" id="vis-private" aria-pressed="${priv ? 'true' : 'false'}">Private</button>
+    </div>
+  </div>
+  ${FMT}
+  <textarea id="body" class="body" spellcheck="true" aria-label="Writing">${escape(page.body || '')}</textarea>
+  <p class="status" id="save-status" role="status"></p>
+</form>
+<script type="application/json" id="desk-data">${safeJson({ mode: 'read', page: payload })}</script>`;
+  return shell(page.title || 'Note', inner, true);
 }
 
 export async function renderSealedIndex({ folders, lab }) {
   const client = await readFile(CLIENT, 'utf8');
   if (client.includes('</script>')) throw new Error('sealed desk client cannot contain a closing script tag');
   const desk = {
+    mode: 'index',
     folders: folders.map((folder) => ({
       id: folder.id,
       label: folder.label,
       private: folder.private === true,
     })),
-    pages: folders.flatMap((folder) =>
-      folder.pages.map((page) => ({
-        folder: folder.id,
-        slug: page.slug,
-        ext: page.ext || 'md',
-        title: page.title,
-        href: page.href,
-        date: page.date || '',
-        description: page.description || '',
-        private: page.private === true,
-        body: page.body || '',
-        extra: Array.isArray(page.extra) ? page.extra : [],
-      })),
-    ),
     lab,
   };
-  const writings = folders.find((folder) => folder.id === WRITINGS_FOLDER);
-  const shelves = folders.filter((folder) => folder.id !== WRITINGS_FOLDER);
-  const inner = `<p class="nav"><a href="/">← index</a></p>
-<header class="topbar">
+  const inner = `<header class="top">
   <div>
     <p class="kicker">Private index</p>
     <h1>Sealed shelves</h1>
   </div>
   <button type="button" class="add" id="add-open">+ Add</button>
 </header>
-<p class="lede">Writings, note shelves, and lab links.</p>
+<p class="lede">Writings, note shelves, and lab links. A folder sets the default. A file can still be public or private on its own.</p>
+<p class="status" id="folder-status" role="status"></p>
 <div id="view-index">
-${writings ? section(writings) : ''}
-${shelves.map(section).join('\n')}
+${folders.map(section).join('\n')}
 <section>
   <div class="sh"><h2>Resource links</h2><span class="count">${lab.length}</span></div>
-  <p class="hint">Projects and links on the Lab.</p>
-  <ul class="entries lab" id="lab-list">${labRows(lab)}</ul>
+  <ul class="entries" id="lab-list">${labRows(lab)}</ul>
   <p class="status" id="lab-index-status" role="status"></p>
 </section>
 </div>
-<div id="view-compose" class="compose" hidden>
-  <div class="rowline"><h2 id="compose-heading">Add</h2><button type="button" class="textbtn" id="compose-close">Close</button></div>
-  <div class="choices" id="mode-choice" role="group" aria-label="What to add">
-    <button type="button" id="mode-link" aria-pressed="false"><b>Add a resource link</b><span>Title, URL, and description, committed to the Lab list.</span></button>
-    <button type="button" id="mode-page" aria-pressed="false"><b>Add a page in a folder</b><span>A Markdown page in Writings, or in a note shelf you pick.</span></button>
+<div id="view-compose" hidden>
+  <div id="compose-choose">
+    <div class="bar"><button type="button" class="textbtn" id="compose-back">← Shelves</button></div>
+    <h2 id="compose-heading">Add</h2>
+    <div class="choices" id="mode-choice" role="group" aria-label="What to add">
+      <button type="button" id="mode-link" aria-pressed="false"><b>Add a resource link</b><span>Title, URL, and a short description for the Lab.</span></button>
+      <button type="button" id="mode-page" aria-pressed="false"><b>Add a page in a folder</b><span>A Markdown page. Pick the folder and whether it is public.</span></button>
+    </div>
+    <p class="hint" id="mode-hint">Choose one. The shelves stay as they are until you do.</p>
   </div>
-  <p class="hint" id="mode-hint">Choose a resource link, or a page in a folder. The shelves stay as they are until you do.</p>
-  <form id="link-form" class="fields" autocomplete="off" hidden>
+  <form id="link-form" class="link-fields" autocomplete="off" hidden>
+    <div class="bar"><button type="button" class="textbtn" id="link-back">← Back</button></div>
     <label for="lab-title">Title</label>
     <input id="lab-title" name="title" type="text" maxlength="120">
     <label for="lab-href">URL</label>
@@ -285,64 +301,38 @@ ${shelves.map(section).join('\n')}
       <option value="ou">Origin</option>
       <option value="sq">Elsewhere</option>
     </select>
-    <div class="form-actions"><button class="save" id="lab-submit" type="submit">Save link</button></div>
     <p class="status" id="lab-status" role="status"></p>
+    <div class="bar"><button class="save" id="lab-submit" type="submit">Save</button></div>
   </form>
   <form id="page-form" autocomplete="off" hidden>
-    <div class="fields">
-      <label for="folder">Folder</label>
-      <select id="folder" name="folder">${folderOptions(folders)}</select>
-      <p class="hint" id="folder-hint">Writings can be public or private. A note page stays in the shelf you choose.</p>
-      <label for="title">Title</label>
-      <input id="title" name="title" type="text" maxlength="180">
-      <label for="slug">Slug</label>
-      <input id="slug" name="slug" type="text" maxlength="80" spellcheck="false">
-      <p class="hint" id="slug-file"></p>
-      <div id="date-wrap">
-        <label for="date">Date</label>
-        <input id="date" name="date" type="text" inputmode="numeric" spellcheck="false" maxlength="10" placeholder="YYYY-MM-DD">
-      </div>
-      <label for="description">Description</label>
-      <input id="description" name="description" type="text" maxlength="400">
-      <div id="vis-wrap">
-        <span class="label">Visibility</span>
-        <div class="vis" role="group" aria-label="Visibility">
-          <button type="button" id="vis-public" aria-pressed="true">Public</button>
-          <button type="button" id="vis-private" aria-pressed="false">Private</button>
-        </div>
-        <p class="hint">Public writings stay on /blog/. Private writings are served only from these shelves.</p>
+    <div class="bar">
+      <button type="button" class="textbtn" id="page-back">← Back</button>
+      <span class="pill" id="page-pill">Public</span>
+      <span class="grow"></span>
+      <span class="mode" role="group" aria-label="Mode">
+        <button type="button" id="show-read" aria-pressed="false">Read</button>
+        <button type="button" id="show-edit" aria-pressed="true">Edit</button>
+      </span>
+      <button class="save" id="save" type="submit">Save</button>
+    </div>
+    <input id="title" class="title" type="text" maxlength="180" placeholder="Title" aria-label="Title">
+    <div class="meta">
+      <label><span class="k">Folder</span><select id="folder" name="folder">${folderOptions(folders)}</select></label>
+      <label id="slug-wrap"><span class="k">Slug</span><input id="slug" name="slug" type="text" maxlength="80" spellcheck="false" aria-label="Slug"></label>
+      <label id="date-wrap"><span class="k">Date</span><input id="date" name="date" type="text" inputmode="numeric" maxlength="10" spellcheck="false" placeholder="YYYY-MM-DD" aria-label="Date"></label>
+      <div class="seg" role="group" aria-label="Visibility">
+        <button type="button" id="vis-public" aria-pressed="true">Public</button>
+        <button type="button" id="vis-private" aria-pressed="false">Private</button>
       </div>
     </div>
-    <div class="toolbar" id="toolbar" role="toolbar" aria-label="Formatting">
-      <button type="button" data-fmt="bold">Bold</button>
-      <button type="button" data-fmt="italic">Italic</button>
-      <button type="button" data-fmt="h2">H2</button>
-      <button type="button" data-fmt="h3">H3</button>
-      <button type="button" data-fmt="link">Link</button>
-      <button type="button" data-fmt="code">Inline code</button>
-      <button type="button" data-fmt="fence">Code block</button>
-      <button type="button" data-fmt="quote">Quote</button>
-      <button type="button" data-fmt="list">List</button>
-    </div>
-    <div class="pane-toggle" role="group" aria-label="Editor pane">
-      <button type="button" id="show-write" aria-pressed="true">Write</button>
-      <button type="button" id="show-preview" aria-pressed="false">Preview</button>
-    </div>
-    <div class="panes" id="panes" data-show="write">
-      <div class="write">
-        <label for="body">Markdown</label>
-        <textarea id="body" name="body" spellcheck="true"></textarea>
-      </div>
-      <div class="preview-wrap">
-        <span class="label">Preview</span>
-        <div class="preview" id="preview"></div>
-      </div>
-    </div>
-    <div class="form-actions"><button class="save" id="save" type="submit">Save</button></div>
+    <p class="path" id="slug-file"></p>
+    <input id="description" type="hidden">
+    ${FMT}
+    <article id="page-read" class="prose" hidden></article>
+    <textarea id="body" class="body" spellcheck="true" aria-label="Writing"></textarea>
     <p class="status" id="save-status" role="status"></p>
   </form>
 </div>
-<script type="application/json" id="desk-data">${safeJson(desk)}</script>
-<script>${client}</script>`;
-  return shell('Sealed shelves', inner);
+<script type="application/json" id="desk-data">${safeJson(desk)}</script>`;
+  return shell('Sealed shelves', inner, false);
 }

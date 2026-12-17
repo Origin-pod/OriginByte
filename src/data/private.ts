@@ -1,11 +1,16 @@
-/** Shelves that stay off the public site. The Void password is a Netlify env var, not this file. */
+/** Folder defaults for the public site. File-level `private` is applied when the content collection is loaded. */
+import visibility from './folder-visibility.json';
+import { folderIsPrivate } from '../../netlify/edge-shared/admin-files.js';
+
 export const PRIVATE_SHELVES = ['theoretical-physics', 'quantum-computing', 'handbooks'] as const;
 
 export function isPrivateShelf(id: string): boolean {
-  return (PRIVATE_SHELVES as readonly string[]).includes(id);
+  return folderIsPrivate(id, visibility);
 }
 
 export function isPrivateDocId(id: string): boolean {
   const clean = id.replace(/\.mdx?$/, '');
-  return PRIVATE_SHELVES.some((shelf) => clean === `notes/${shelf}` || clean.startsWith(`notes/${shelf}/`));
+  const rel = clean.startsWith('notes/') ? clean.slice('notes/'.length) : clean;
+  const folder = rel.split('/')[0] ?? '';
+  return isPrivateShelf(folder);
 }

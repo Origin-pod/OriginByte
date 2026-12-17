@@ -1,5 +1,9 @@
 /** Shared gate for the sealed shelves. Unauthenticated requests look like a missing page. */
 
+/** Unlock lasts one hour, then the sealed pages close again. */
+export const VOID_SESSION_SECONDS = 60 * 60;
+export const VOID_SESSION_MS = VOID_SESSION_SECONDS * 1000;
+
 export function notFound() {
   return new Response('Not found', {
     status: 404,
