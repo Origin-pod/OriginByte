@@ -63,23 +63,7 @@ const menuClose = $('[data-menu-close]'); if (menuClose) menuClose.addEventListe
 $$('[data-r]').forEach((el, i) => el.style.setProperty('--i', Math.min(i, 18)));
 requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add('ready')));
 
-/* ---------- hover-dim lists with a sliding highlight ---------- */
-$$('.list').forEach(list => {
-  const hl = d.createElement('span'); hl.className = 'hl'; list.prepend(hl);
-  const rows = $$('.row', list);
-  rows.forEach(r => r.addEventListener('pointerenter', () => {
-    rows.forEach(x => x.classList.toggle('on', x === r)); list.classList.add('dim');
-    hl.style.transform = `translateY(${r.offsetTop}px)`; hl.style.height = r.offsetHeight + 'px'; hl.style.opacity = 1;
-  }));
-  list.addEventListener('pointerleave', () => { list.classList.remove('dim'); rows.forEach(x=>x.classList.remove('on')); hl.style.opacity = 0; });
-});
-
-/* ---------- magnetic buttons ---------- */
 const fine = matchMedia('(pointer:fine)').matches;
-if (fine) $$('.mag').forEach(b => {
-  b.addEventListener('pointermove', e => { if (reduced()) return; const r = b.getBoundingClientRect(); b.style.transition = 'transform .15s linear'; b.style.transform = `translate(${(e.clientX - r.left - r.width/2)*.22}px,${(e.clientY - r.top - r.height/2)*.35}px)`; });
-  b.addEventListener('pointerleave', () => { b.style.transition = ''; b.style.transform = ''; });
-});
 
 /* ---------- segmented controls & chips ---------- */
 $$('.seg').forEach(seg => {
@@ -127,50 +111,8 @@ addEventListener('keydown', e => {
   if (e.key === '/') { const s = $('[data-search]'); if (s) { e.preventDefault(); s.focus(); } }
   else if (e.key === 'r' || e.key === 'R') { if (!body.dataset.nosurprise || $('[data-surprise]')) surprise(); }
   else if (e.key === 't' || e.key === 'T') flip(root.dataset.theme === 'dark' ? 'light' : 'dark');
-  else if (e.key === 's' || e.key === 'S') window.__shuffle && window.__shuffle();
   else if (e.key === 'Escape') menu(false);
 });
-
-/* ---------- home: the card fan ---------- */
-const deck = $('.deck');
-if (deck) {
-  const cards = $$('.card', deck);
-  const SLOTS = [{x:-236,y:28,r:-10,z:1},{x:-120,y:9,r:-4.5,z:2},{x:0,y:-6,r:0,z:5},{x:120,y:9,r:4.5,z:4},{x:236,y:28,r:10,z:3}];
-  let order = cards.map((_, i) => i), hover = null, px = 0, stacked = true;
-  const scale = () => innerWidth < 640 ? .64 : innerWidth < 900 ? .86 : 1;
-  const layout = () => {
-    const k = scale();
-    cards.forEach((c, ci) => {
-      const s = order.indexOf(ci), S = SLOTS[s];
-      let x = S.x, y = S.y, r = S.r, z = S.z, lift = 0;
-      if (stacked) { x = 0; y = 34; r = (s - 2) * 1.6; z = s; }
-      else if (hover !== null) {
-        x = S.x * 1.07 + px * 14 * (s - 2) / 2; r = S.r + px * 2.2;
-        if (hover === ci) { lift = -24; r = S.r * .3; z = 9; }
-      }
-      c.style.zIndex = z;
-      c.style.transform = `translate(${x*k}px,${(y + lift)*k}px) rotate(${r}deg) scale(${k})`;
-    });
-  };
-  cards.forEach((c, ci) => {
-    c.style.transitionDelay = (ci * 45) + 'ms';
-    c.addEventListener('pointerenter', () => { hover = ci; cards.forEach(x => x.style.transitionDelay = '0ms'); layout(); });
-    c.addEventListener('pointermove', e => { const r = c.getBoundingClientRect(); c.style.setProperty('--gx', (e.clientX - r.left)/r.width*100 + '%'); c.style.setProperty('--gy', (e.clientY - r.top)/r.height*100 + '%'); });
-  });
-  deck.addEventListener('pointermove', e => { if (reduced()) return; const r = deck.getBoundingClientRect(); px = ((e.clientX - r.left)/r.width - .5) * 2; layout(); });
-  deck.addEventListener('pointerleave', () => { hover = null; px = 0; layout(); });
-  const shuffle = () => {
-    if (reduced()) { order.unshift(order.pop()); layout(); return; }
-    stacked = true; hover = null; cards.forEach(x => x.style.transitionDelay = '0ms'); layout();
-    setTimeout(() => { for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random()*(i+1)); [order[i], order[j]] = [order[j], order[i]]; }
-      stacked = false; cards.forEach((x, ci) => x.style.transitionDelay = (order.indexOf(ci) * 55) + 'ms'); layout(); }, 420);
-  };
-  window.__shuffle = shuffle;
-  $$('[data-shuffle]').forEach(b => b.addEventListener('click', shuffle));
-  layout();
-  setTimeout(() => { stacked = false; layout(); setTimeout(() => cards.forEach(x => x.style.transitionDelay = '0ms'), 900); }, reduced() ? 0 : 280);
-  addEventListener('resize', layout);
-}
 
 /* ---------- search filter (home & lists) ---------- */
 const sIn = $('[data-search]');

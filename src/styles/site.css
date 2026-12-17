@@ -58,8 +58,7 @@ a:hover>.arr,.row:hover .arr{transform:translate(2px,-2px)}
 .badge.live{background:var(--accbg);color:var(--acc-txt)}
 .showph .ph{outline:1px dashed color-mix(in srgb,var(--acc) 55%,transparent);outline-offset:2px;border-radius:3px}
 .phnote{font:10.5px var(--mono);color:var(--acc-txt);letter-spacing:.02em}
-.livedot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--acc);margin-right:7px;vertical-align:2px;animation:pulse 2s cubic-bezier(.4,0,.6,1) infinite}
-@keyframes pulse{50%{opacity:.35}}
+.livedot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--acc);margin-right:7px;vertical-align:2px}
 
 /* ---------- chrome: brand, theme, rail, mobile bar ---------- */
 .edge{position:fixed;left:0;right:0;height:84px;z-index:20;pointer-events:none;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);-webkit-mask:linear-gradient(#000 30%,transparent);mask:linear-gradient(#000 30%,transparent);background:linear-gradient(var(--bg),transparent)}
@@ -112,13 +111,13 @@ a:hover>.arr,.row:hover .arr{transform:translate(2px,-2px)}
 }
 
 /* ---------- reveal ---------- */
-.js [data-r]{opacity:0;transform:translateY(10px);filter:blur(5px)}
-.js.ready [data-r]{opacity:1;transform:none;filter:none;transition:opacity .7s var(--out),transform .8s var(--out),filter .7s var(--out);transition-delay:calc(var(--i,0)*55ms + 60ms)}
+.js [data-r]{opacity:0}
+.js.ready [data-r]{opacity:1;transition:opacity .45s var(--out);transition-delay:calc(var(--i,0)*28ms)}
 
 /* ---------- controls ---------- */
 .search{display:flex;gap:8px}
-.sbox{flex:1;display:flex;align-items:center;gap:9px;background:var(--surface);border-radius:10px;padding:0 12px;height:40px;color:var(--soft);font-size:14px;transition:box-shadow .2s}
-.sbox:focus-within{box-shadow:0 0 0 1px var(--acc),0 0 0 4px var(--accbg)}
+.sbox{flex:1;display:flex;align-items:center;gap:9px;height:40px;padding:0 2px 6px;border-bottom:1px solid var(--hair2);color:var(--soft);font-size:14px;transition:border-color .2s}
+.sbox:focus-within{border-bottom-color:var(--ink)}
 .sbox input{flex:1;background:none;border:0;outline:0;font:inherit;color:var(--ink);min-width:0}
 .sbox input::placeholder{color:var(--soft)}
 .seg{position:relative;display:flex;background:var(--surface);border-radius:10px;padding:3px;font-size:13.5px;color:var(--soft);overflow-x:auto;scrollbar-width:none}
@@ -145,7 +144,9 @@ a:hover>.arr,.row:hover .arr{transform:translate(2px,-2px)}
 .list{position:relative}
 .list .hl{position:absolute;left:-10px;right:-10px;top:0;height:0;border-radius:9px;background:var(--surface);opacity:0;transition:transform .35s var(--out),height .35s var(--out),opacity .2s;pointer-events:none;z-index:0}
 .list{min-width:0}
-.list .row{position:relative;z-index:1;display:flex;align-items:center;gap:10px;padding:8px 0;white-space:nowrap;transition:opacity .2s,color .2s;min-width:0;max-width:100%}
+.list .row{position:relative;z-index:1;display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--hair);white-space:nowrap;transition:color .15s;min-width:0;max-width:100%}
+.list .row:last-child{border-bottom:1px solid var(--hair)}
+.list .row:hover .t{color:var(--acc-txt)}
 .list.dim .row{opacity:.42}
 .list.dim .row.on{opacity:1}
 .list .row.on .t{color:var(--acc-txt)}
@@ -180,6 +181,8 @@ a:hover>.arr,.row:hover .arr{transform:translate(2px,-2px)}
 /* ---------- footer, toast, surprise ---------- */
 footer.ft{margin-top:80px;padding-top:22px;border-top:1px solid var(--hair);display:flex;justify-content:space-between;align-items:center;gap:16px;font-size:13px;color:var(--soft)}
 footer.ft .r{display:flex;gap:16px;align-items:center}
+footer.ft .ft-surprise{font-size:13px;color:var(--soft)}
+footer.ft .ft-surprise:hover{color:var(--ink)}
 footer.ft .ft-rune{font-size:17px;color:var(--faint);transition:color .3s,text-shadow .3s,transform .7s var(--spring);display:inline-block}
 footer.ft .ft-rune:hover{color:var(--acc);text-shadow:0 0 14px var(--acc)}
 .surprise{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:40}

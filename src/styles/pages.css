@@ -1,14 +1,11 @@
 /* Page-level rules ported from the Index mockup. */
-body[data-page="home"]{--railtop:420px}
-body[data-page="work"]{--colw:640px}
-body[data-page="lab"]{--colw:880px}
+body[data-page="home"],
+body[data-page="work"],
+body[data-page="lab"],
+body[data-page="book"]{--colw:640px}
 body[data-page="notes"]{--colw:880px}
 body[data-page="library"]{--colw:880px}
-body[data-page="book"]{--colw:880px}
 body[data-page="post"]{--colw:620px}
-@media (max-width:900px){
-  body[data-page="home"] .page{padding-top:0!important}
-}
 .skip{position:absolute;left:12px;top:8px;transform:translateY(-140%);z-index:80;background:var(--ink);color:var(--bg);padding:8px 12px;border-radius:8px;font-size:13px}
 .skip:focus{transform:none}
 
@@ -28,7 +25,7 @@ body[data-page="post"]{--colw:620px}
 @keyframes node{0%,100%{fill-opacity:.15}50%{fill-opacity:.55}}
 .deckhint{display:flex;justify-content:center;gap:14px;font:11.5px var(--mono);color:var(--soft);margin-top:-2px}
 .deckhint button{color:var(--soft);transition:color .2s}.deckhint button:hover{color:var(--ink)}
-.letter{margin-top:52px}
+.letter{margin-top:8px}
 .letter p{margin-bottom:20px}
 .word{color:var(--ink);font-weight:500;white-space:nowrap}
 .now{display:grid;grid-template-columns:74px 1fr;row-gap:7px;font-size:14px;margin:26px 0 0}
@@ -68,6 +65,7 @@ body[data-page="post"]{--colw:620px}
 .job h3 span{font-weight:400;color:var(--soft);font-size:15px}
 .job .loc{font-size:13px;color:var(--soft);margin-top:1px}
 .job ul{list-style:none;margin-top:12px}
+.job p{margin-top:8px;font-size:14.5px}
 .job li{position:relative;padding-left:16px;margin:7px 0;font-size:14.5px}
 .job li::before{content:"";position:absolute;left:0;top:.72em;width:6px;height:1px;background:var(--soft)}
 .job li li{font-size:14px}
@@ -139,6 +137,7 @@ body[data-page="post"]{--colw:620px}
 .grp{margin-top:34px}
 .grp h3{font:500 14px var(--sans);color:var(--ink);display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px}
 .grp h3 span{font:12px var(--mono);color:var(--soft);font-weight:400}
+.apps{margin-top:40px}
 .tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:48px}
 .tile{position:relative;border-radius:14px;background:var(--raised-bg);box-shadow:var(--raised);padding:16px;min-height:150px;display:flex;flex-direction:column;transition:transform .5s var(--spring),box-shadow .35s}
 .tile:hover{transform:translateY(-4px);box-shadow:var(--lift)}

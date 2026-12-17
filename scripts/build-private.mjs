@@ -32,15 +32,26 @@ function page(title, inner) {
 <title>${title}</title>
 <style>
   :root { color-scheme: light dark; }
-  body { margin: 0; font: 16px/1.6 "Iowan Old Style", Georgia, serif; background: #fbfbfa; color: #1c1c1a; }
-  @media (prefers-color-scheme: dark) { body { background: #0f0f0e; color: #f3f2ee; } a { color: #ff8a63; } }
-  main { max-width: 680px; margin: 0 auto; padding: 48px 20px 80px; }
-  a { color: #d63c00; }
-  h1 { font-weight: 400; letter-spacing: -0.02em; line-height: 1.15; }
-  pre { overflow: auto; padding: 12px 14px; background: #151515; color: #eee; border-radius: 10px; }
+  body { margin: 0; font: 15px/1.55 ui-sans-serif, system-ui, sans-serif; background: #fbfbfa; color: #6b6b69; }
+  @media (prefers-color-scheme: dark) {
+    body { background: #0f0f0e; color: #9b9a95; }
+    h1, h2, a { color: #f3f2ee; }
+    li { border-color: rgba(255,255,255,.08); }
+  }
+  main { max-width: 640px; margin: 0 auto; padding: 72px 24px 96px; }
+  a { color: #0d0d0d; text-decoration: none; }
+  a:hover { color: #d63c00; }
+  h1 { margin: 0 0 8px; font: 400 44px/1.05 Georgia, "Iowan Old Style", serif; letter-spacing: -0.025em; color: #0d0d0d; }
+  h2 { margin: 36px 0 0; font: 500 14px/1.4 ui-sans-serif, system-ui, sans-serif; color: #0d0d0d; }
+  ul { list-style: none; margin: 8px 0 0; padding: 0; }
+  li { border-top: 1px solid rgba(0,0,0,.075); }
+  li:last-child { border-bottom: 1px solid rgba(0,0,0,.075); }
+  li a { display: block; padding: 10px 0; }
+  .nav { margin: 0 0 28px; font-size: 13px; }
+  .nav a { color: #6b6b69; }
+  pre { overflow: auto; padding: 12px 14px; background: #151515; color: #eee; }
   code { font-family: ui-monospace, monospace; font-size: 0.9em; }
-  .nav { font: 13px/1.4 ui-sans-serif, system-ui, sans-serif; margin-bottom: 28px; }
-  ul { padding-left: 1.1em; }
+  p { margin: 0 0 16px; }
 </style>
 </head>
 <body>

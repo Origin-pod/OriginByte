@@ -44,13 +44,12 @@ const stamp = (value?: Date) =>
     <article class="essay-read">
       <h1 class="ph1" data-r>{meta?.short ?? post.data.title}</h1>
       <p class="dek" data-r>{meta?.dek ?? post.data.description}</p>
-      <div class="by" data-r>
-        <span class="av">S</span>
-        <span><b>Sheetal Singh</b></span>
+      <p class="by" data-r>
+        <b>Sheetal Singh</b>
         {pretty && <span class="muted">{pretty}</span>}
-        <span class="muted mono" style="font-size:12px">{minutes} min</span>
-        <button class="btn ghost mag" style="height:30px;font-size:13px;margin-left:auto" id="cp" type="button">Copy link</button>
-      </div>
+        <span class="muted mono">{minutes} min</span>
+        <button class="copy" id="cp" type="button">Copy link</button>
+      </p>
       <div class="body">
         {showExplorer && <StageExplorer />}
         <div class="post-copy">
@@ -83,13 +82,9 @@ const stamp = (value?: Date) =>
   .post-copy :global(code) { font: 0.88em var(--mono); background: var(--surface); border-radius: 5px; padding: 1px 5px; color: var(--ink); }
   .post-copy :global(pre) { background: var(--c-black); color: #d7d7d2; border-radius: 12px; padding: 16px 18px; overflow: auto; margin: 20px 0; }
   .post-copy :global(pre code) { background: none; padding: 0; color: inherit; }
-  .post-copy :global(blockquote) { border-left: 2px solid var(--acc); margin: 18px 0; padding: 4px 0 4px 16px; color: var(--txt); }
-  .body > .post-copy > :global(p:first-of-type)::first-letter {
-    font: 400 64px/0.8 var(--serif);
-    float: left;
-    margin: 7px 9px 0 0;
-    color: var(--ink);
-  }
+  .post-copy :global(blockquote) { border-left: 2px solid var(--hair2); margin: 18px 0; padding: 4px 0 4px 16px; color: var(--txt); }
+  .copy { margin-left: auto; font-size: 13px; color: var(--soft); }
+  .copy:hover { color: var(--ink); }
 </style>
 
 <style is:global>
