@@ -7,7 +7,7 @@ import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { marked } from 'marked';
-import { parseWriting, writingFilePath } from '../netlify/edge-functions/admin-files.js';
+import { parseWriting, writingFilePath } from '../netlify/edge-shared/admin-files.js';
 import { renderArticle, renderSealedIndex } from './sealed-desk.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');

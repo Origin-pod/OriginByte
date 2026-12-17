@@ -2,7 +2,7 @@
  * Admin API for the sealed shelves. Every route 404s until the ob-void cookie checks out.
  * GITHUB_TOKEN stays on the server.
  */
-import { requireAdmin } from './void-auth.js';
+import { requireAdmin } from '../edge-shared/void-auth.js';
 import {
   LAB_PATH,
   buildWritingMarkdown,
@@ -11,7 +11,7 @@ import {
   parseWriting,
   sanitizeLabEntries,
   writingFilePath,
-} from './admin-files.js';
+} from '../edge-shared/admin-files.js';
 
 const REPO = 'Origin-pod/OriginByte';
 
