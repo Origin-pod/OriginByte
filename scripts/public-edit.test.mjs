@@ -74,6 +74,14 @@ test('the public edit control and the calm editor share the return allowlist', a
   assert.doesNotMatch(client, /github\.com\/Origin-pod\/OriginByte\/edit/);
 });
 
+test('private notes are marked draft before the content store saves them', async () => {
+  const source = await readFile(join(root, 'src/content.config.ts'), 'utf8');
+  const loader = sliceFunction(source, 'privateDocsLoader');
+  assert.match(loader, /parseData: async \(entry\)/);
+  assert.match(loader, /return \{ \.\.\.data, draft: true \}/);
+  assert.doesNotMatch(loader, /entry\.data\.draft/);
+});
+
 test('surprise me and the github edit link are gone', async () => {
   const files = await textFiles(root);
   const hits = [];
