@@ -1,4 +1,4 @@
-import { authed, notFound, safeEqual, sign } from './void-auth.js';
+import { authed, notFound, safeEqual, sign } from '../edge-shared/void-auth.js';
 
 const pages = /* BEGIN_PAGES */ {} /* END_PAGES */;
 

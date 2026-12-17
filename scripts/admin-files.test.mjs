@@ -11,7 +11,7 @@ import {
   parseWriting,
   sanitizeLabEntries,
   writingFilePath,
-} from '../netlify/edge-functions/admin-files.js';
+} from '../netlify/edge-shared/admin-files.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
