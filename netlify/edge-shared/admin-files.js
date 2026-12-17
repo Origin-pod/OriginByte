@@ -191,6 +191,40 @@ export function isAllowedWritePath(path) {
   return pageFilePath(note[1], note[2], note[3]) === path;
 }
 
+/**
+ * A Markdown page the on-site editor may open. Lab and folder-visibility JSON
+ * stay on their own routes. Returns null for anything off the allowlist.
+ */
+export function contentFileRef(path) {
+  if (typeof path !== 'string' || path !== path.trim()) return null;
+  if (path === LAB_PATH || path === VISIBILITY_PATH) return null;
+  if (!isAllowedWritePath(path)) return null;
+  const blog = /^src\/content\/blog\/([a-z0-9]+(?:-[a-z0-9]+)*)\.md$/.exec(path);
+  if (blog) return { folder: WRITINGS_FOLDER, slug: blog[1], ext: 'md', path };
+  const note = /^src\/content\/docs\/notes\/(.+)\/([a-z0-9]+(?:-[a-z0-9]+)*)\.(md|mdx)$/.exec(path);
+  if (!note || pageFilePath(note[1], note[2], note[3]) !== path) return null;
+  return { folder: note[1], slug: note[2], ext: note[3], path };
+}
+
+/**
+ * Where the calm editor's Back control may go. Shelves, or a public note/writing.
+ * Anything else, including the admin API, is dropped.
+ */
+export function safeEditorReturn(value) {
+  if (typeof value !== 'string') return '';
+  const path = value.trim();
+  if (path.length < 2 || path.length > 300) return '';
+  if (!path.startsWith('/') || path.startsWith('//')) return '';
+  if (path.includes('\\') || path.includes('..') || path.includes('://') || path.includes('?') || path.includes('#') || path.includes('%')) {
+    return '';
+  }
+  if (/[\u0000-\u001f\s]/.test(path)) return '';
+  if (path === '/api/void' || path === '/api/void/') return '/api/void';
+  if (path === '/notes/' || path === '/blog/') return path;
+  if (/^\/(?:notes|blog)\/(?:[a-z0-9-]+\/)+$/.test(path)) return path;
+  return '';
+}
+
 function unquote(value) {
   if (value.length >= 2 && value.startsWith('"') && value.endsWith('"')) {
     try {

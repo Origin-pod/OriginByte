@@ -211,6 +211,29 @@
     return payload.error || 'Save failed.';
   }
 
+  // Keep in step with safeEditorReturn in netlify/edge-shared/admin-files.js.
+  function safeReturn(value) {
+    if (typeof value !== 'string') return '';
+    var path = value.trim();
+    if (path.length < 2 || path.length > 300) return '';
+    if (path.charAt(0) !== '/' || path.charAt(1) === '/') return '';
+    if (path.indexOf('\\') !== -1 || path.indexOf('..') !== -1 || path.indexOf('://') !== -1) return '';
+    if (path.indexOf('?') !== -1 || path.indexOf('#') !== -1 || path.indexOf('%') !== -1) return '';
+    if (/[\u0000-\u001f\s]/.test(path)) return '';
+    if (path === '/api/void' || path === '/api/void/') return '/api/void';
+    if (path === '/notes/' || path === '/blog/') return path;
+    if (/^\/(?:notes|blog)\/(?:[a-z0-9-]+\/)+$/.test(path)) return path;
+    return '';
+  }
+
+  function editorRoute() {
+    var path = location.pathname.length > 1 && location.pathname.charAt(location.pathname.length - 1) === '/'
+      ? location.pathname.slice(0, -1)
+      : location.pathname;
+    var params = new URLSearchParams(location.search);
+    return path === '/api/void/edit' || (path === '/api/void' && params.has('edit'));
+  }
+
   function bootRead(page) {
     var titleEl = document.getElementById('title');
     var bodyEl = document.getElementById('body');
@@ -226,8 +249,17 @@
     var isPrivate = page.private === true;
     var busy = false;
     var extra = Array.isArray(page.extra) ? page.extra : [];
+    var params = new URLSearchParams(location.search);
+    var route = editorRoute();
+    var returnTo = safeReturn(params.get('from'));
+    if (route && !returnTo) returnTo = '/api/void';
+    var historyUrl = route ? location.pathname + location.search : location.pathname;
     bodyEl.value = page.body || '';
     grow(bodyEl);
+
+    function returnLabel(href) {
+      return href === '/api/void' ? '← Shelves' : '← Back';
+    }
 
     function paintPill() {
       pill.textContent = isPrivate ? 'Private' : 'Public';
@@ -242,8 +274,15 @@
       editEl.hidden = !editing;
       editBtn.hidden = editing;
       saveBtn.hidden = !editing;
-      backRead.hidden = !editing;
-      backShelves.hidden = editing;
+      if (returnTo) {
+        backRead.hidden = true;
+        backShelves.hidden = false;
+        backShelves.href = returnTo;
+        backShelves.textContent = returnLabel(returnTo);
+      } else {
+        backRead.hidden = !editing;
+        backShelves.hidden = editing;
+      }
       if (editing) {
         grow(bodyEl);
         if (!fromPop) titleEl.focus();
@@ -253,7 +292,7 @@
       }
       if (fromPop) return;
       var state = history.state && history.state.view;
-      if (editing && state !== 'edit') history.pushState({ view: 'edit' }, '', location.pathname);
+      if (editing && state !== 'edit') history.pushState({ view: 'edit' }, '', historyUrl);
       if (!editing && state === 'edit') history.back();
     }
 
@@ -280,14 +319,17 @@
       status.className = 'status';
       status.textContent = 'Saving…';
       try {
-        var res = await fetch('/api/void-admin/page', {
+        if (!page.path) {
+          status.className = 'status err';
+          status.textContent = 'That file is not editable.';
+          return;
+        }
+        var res = await fetch('/api/void-admin/file', {
           method: 'PUT',
           credentials: 'same-origin',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({
-            folder: page.folder,
-            slug: page.slug,
-            ext: page.ext || 'md',
+            path: page.path,
             title: titleEl.value,
             date: dateEl ? dateEl.value.trim() : (page.date || ''),
             description: page.description || '',
@@ -304,9 +346,13 @@
         }
         var payload = await res.json();
         markSaved(status, payload, function () {
+          if (returnTo) {
+            show('read', true);
+            return;
+          }
           if (history.state && history.state.view === 'edit') history.back();
           else show('read', true);
-        });
+        }, returnTo);
       } catch (error) {
         status.className = 'status err';
         status.textContent = 'The save did not reach the server.';
@@ -316,7 +362,10 @@
       }
     });
 
-    if (location.hash === '#edit') {
+    if (route) {
+      history.replaceState({ view: 'edit' }, '', historyUrl);
+      show('edit', true);
+    } else if (location.hash === '#edit') {
       history.replaceState({ view: 'read' }, '', location.pathname);
       history.pushState({ view: 'edit' }, '', location.pathname);
       show('edit', true);
@@ -325,7 +374,7 @@
     }
   }
 
-  function markSaved(node, payload, onRead) {
+  function markSaved(node, payload, onRead, returnHref) {
     node.className = 'status ok';
     node.replaceChildren();
     if (payload && payload.unchanged) {
@@ -344,8 +393,8 @@
     }
     node.append(' · ');
     var shelves = document.createElement('a');
-    shelves.href = '/api/void';
-    shelves.textContent = 'Back to Shelves';
+    shelves.href = returnHref || '/api/void';
+    shelves.textContent = returnHref && returnHref !== '/api/void' ? 'Back' : 'Back to Shelves';
     node.append(shelves);
   }
 

@@ -15,6 +15,7 @@ import {
   buildNoteMarkdown,
   buildPageMarkdown,
   buildWritingMarkdown,
+  contentFileRef,
   defaultFolderPrivate,
   folderIsPrivate,
   formatFolderVisibility,
@@ -27,6 +28,7 @@ import {
   parseWriting,
   resolvePrivate,
   sanitizeFolderVisibility,
+  safeEditorReturn,
   sanitizeLabEntries,
   setFolderVisibility,
   writingFilePath,
@@ -275,4 +277,55 @@ test('lab links reject unsafe urls and round-trip the data file', async () => {
   const cleaned = sanitizeLabEntries(JSON.parse(raw));
   assert.equal(cleaned.error, undefined);
   assert.equal(formatLab(cleaned.entries), raw);
+});
+
+test('the on-site editor opens allowlisted content files and returns only to the site', () => {
+  assert.deepEqual(contentFileRef('src/content/blog/from-html-to-pixel.md'), {
+    folder: WRITINGS_FOLDER,
+    slug: 'from-html-to-pixel',
+    ext: 'md',
+    path: 'src/content/blog/from-html-to-pixel.md',
+  });
+  assert.deepEqual(contentFileRef('src/content/docs/notes/databases/b-trees-vs-lsm.mdx'), {
+    folder: 'databases',
+    slug: 'b-trees-vs-lsm',
+    ext: 'mdx',
+    path: 'src/content/docs/notes/databases/b-trees-vs-lsm.mdx',
+  });
+  assert.deepEqual(contentFileRef('src/content/docs/notes/handbooks/index.md'), {
+    folder: 'handbooks',
+    slug: 'index',
+    ext: 'md',
+    path: 'src/content/docs/notes/handbooks/index.md',
+  });
+  for (const path of [
+    LAB_PATH,
+    VISIBILITY_PATH,
+    'src/content/blog/../docs/notes/backend/x.md',
+    'src/content/docs/notes/not-a-shelf/x.md',
+    'src/content/docs/notes/backend/x.md ',
+    'https://github.com/Origin-pod/OriginByte/edit/master/README.md',
+    '',
+  ]) {
+    assert.equal(contentFileRef(path), null, path);
+  }
+
+  assert.equal(safeEditorReturn('/api/void'), '/api/void');
+  assert.equal(safeEditorReturn('/api/void/'), '/api/void');
+  assert.equal(safeEditorReturn('/notes/backend/rest-and-api-design/'), '/notes/backend/rest-and-api-design/');
+  assert.equal(safeEditorReturn('/blog/2025-07-02-from-html-to-pixel/'), '/blog/2025-07-02-from-html-to-pixel/');
+  assert.equal(safeEditorReturn('/notes/'), '/notes/');
+  for (const value of [
+    '/api/void-admin/file',
+    '/api/void/edit',
+    'https://github.com/Origin-pod/OriginByte/edit/master/README.md',
+    '//evil.example',
+    '/notes/../secret/',
+    '/\\notes/',
+    '/notes/backend/foo/?x=1',
+    'javascript:alert(1)',
+    '',
+  ]) {
+    assert.equal(safeEditorReturn(value), '', value);
+  }
 });

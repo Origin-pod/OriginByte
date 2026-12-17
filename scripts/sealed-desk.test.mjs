@@ -15,6 +15,7 @@ test('sealed index keeps one heading each and parks forms off the list', async (
           {
             slug: 'alpha',
             ext: 'md',
+            path: 'src/content/blog/alpha.md',
             title: 'Alpha',
             href: '/blog/alpha/',
             date: '2026-01-01',
@@ -31,6 +32,7 @@ test('sealed index keeps one heading each and parks forms off the list', async (
           {
             slug: 'definitions',
             ext: 'md',
+            path: 'src/content/docs/notes/theoretical-physics/definitions.md',
             title: 'Definitions',
             href: '/notes/theoretical-physics/definitions/',
             body: 'No heading.\n',
@@ -67,6 +69,12 @@ test('sealed index keeps one heading each and parks forms off the list', async (
   assert.match(html, /data-folder-private="true"/);
   assert.match(html, /class="badge private">Private</);
   assert.match(html, /class="badge">Public</);
+  assert.match(html, /href="\/api\/void\/edit\?path=src%2Fcontent%2Fblog%2Falpha\.md&amp;from=%2Fapi%2Fvoid"/);
+  assert.match(
+    html,
+    /href="\/api\/void\/edit\?path=src%2Fcontent%2Fdocs%2Fnotes%2Ftheoretical-physics%2Fdefinitions\.md&amp;from=%2Fapi%2Fvoid"/,
+  );
+  assert.doesNotMatch(html, /github\.com\/Origin-pod\/OriginByte\/edit/);
   assert.doesNotMatch(html, /class="panes"/);
   assert.doesNotMatch(html, /href="\/"/);
   assert.doesNotMatch(html, /href="\/notes\/"/);
@@ -79,6 +87,7 @@ test('a page opens in read view and edit stays on the same document', () => {
     folderLabel: 'Physics',
     slug: 'definitions',
     ext: 'md',
+    path: 'src/content/docs/notes/theoretical-physics/definitions.md',
     href: '/notes/theoretical-physics/definitions/',
     private: true,
     body: 'A closed universe.\n',
@@ -89,6 +98,8 @@ test('a page opens in read view and edit stays on the same document', () => {
   assert.match(html, /id="back-read"/);
   assert.match(html, /id="vis-public"/);
   assert.match(html, /id="vis-private"/);
+  assert.match(html, /"path":"src\/content\/docs\/notes\/theoretical-physics\/definitions.md"/);
+  assert.doesNotMatch(html, /github\.com\/Origin-pod\/OriginByte\/edit/);
   assert.doesNotMatch(html, /class="panes"/);
   assert.doesNotMatch(html, /href="\/"/);
   assert.doesNotMatch(html, /href="\/notes\/"/);
@@ -119,6 +130,10 @@ test('the unlock lasts 60 minutes and back steps stay inside the shelves', async
   assert.match(client, /pushState/);
   assert.match(client, /popstate/);
   assert.match(client, /\/api\/void/);
+  assert.match(client, /fetch\('\/api\/void-admin\/file'/);
+  assert.match(client, /path: page\.path/);
+  assert.match(client, /credentials: 'same-origin'/);
+  assert.doesNotMatch(client, /github\.com\/Origin-pod\/OriginByte\/edit/);
   assert.doesNotMatch(client, /location\.href\s*=\s*'\/'/);
   assert.doesNotMatch(client, /href="\/"/);
 });

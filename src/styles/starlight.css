@@ -119,7 +119,6 @@ body > a[href="#_top"] { position: absolute !important; width: 1px; height: 1px;
   font-size: 13px;
 }
 .toc a:hover, .toc a[aria-current="true"], .right-sidebar-panel a:hover, .right-sidebar-panel a[aria-current="true"] { color: var(--ink); }
-.toc a.edit, .right-sidebar-container > .edit { margin-top: 22px; display: block; color: var(--soft); font-size: 12.5px; }
 .toc .sl-hidden, .lg\:sl-block { }
 
 body[data-page="note"] main { padding: 0 !important; }

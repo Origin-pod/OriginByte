@@ -2,6 +2,7 @@
 import { getCollection, render, type CollectionEntry } from 'astro:content';
 import SiteFooter from './chrome/SiteFooter.astro';
 import StageExplorer from './StageExplorer.astro';
+import { writingRepoPath } from '../data/content-path.js';
 import { estimateMinutes, isPublicWriting, newestFirst, writingMeta } from '../data/writing';
 
 interface Props {
@@ -15,6 +16,7 @@ const meta = writingMeta[post.id];
 const date = post.data.date ? new Date(post.data.date) : undefined;
 const minutes = estimateMinutes(post.body ?? '');
 const showExplorer = post.id === '2025-07-02-from-html-to-pixel';
+const file = writingRepoPath(post.id);
 const pretty = date
   ? date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
   : '';
@@ -44,6 +46,7 @@ const stamp = (value?: Date) =>
     <article class="essay-read">
       <h1 class="ph1" data-r>{meta?.short ?? post.data.title}</h1>
       <p class="dek" data-r>{meta?.dek ?? post.data.description}</p>
+      {file && <span data-ob-file={file} hidden></span>}
       <p class="by" data-r>
         <b>Sheetal Singh</b>
         {pretty && <span class="muted">{pretty}</span>}

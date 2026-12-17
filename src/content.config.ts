@@ -31,31 +31,52 @@ function locateNote(id: string): { folder: string; file: string } | null {
   return candidates.find((candidate) => existsSync(candidate.file)) ?? null;
 }
 
+type DocsLoadContext = Parameters<NonNullable<ReturnType<typeof docsLoader>['load']>>[0];
+
 /**
  * A note is a draft when it is private: explicit frontmatter wins, otherwise the
  * folder default (or folder-visibility.json) decides. Drafts are omitted from
  * production pages, the sidebar, and Pagefind.
+ *
+ * The flag has to be set inside parseData, before the glob loader stores the entry.
+ * A later write to the stored object does not mark the data store dirty. On a warm
+ * cache that is harmless, because the previous sync already saved draft: true. On
+ * Netlify, a content-config change clears the store and a debounced save can flush
+ * the entry before that later write, so the private page is built into dist/.
  */
 function privateDocsLoader() {
   const base = docsLoader();
   return {
     name: 'originbyte-docs',
-    load: async (context: Parameters<NonNullable<ReturnType<typeof docsLoader>['load']>>[0]) => {
-      await base.load!(context);
-      for (const id of context.store.keys()) {
-        const entry = context.store.get(id);
-        if (!entry?.data) continue;
-        const located = locateNote(String(id));
-        if (!located) continue;
-        const explicit = parseWriting(readFileSync(located.file, 'utf8'), NOTE_FRONTMATTER).private;
-        const sealed = resolvePrivate(explicit, folderIsPrivate(located.folder, visibility));
-        if (!sealed) continue;
-        // Mutate the stored entry. Replacing it drops the file digest, and the loader
-        // then treats the next sync as a duplicate write.
-        entry.data.draft = true;
-      }
+    load: async (context: DocsLoadContext) => {
+      const parseData = context.parseData;
+      await base.load!({
+        ...context,
+        parseData: async (entry) => {
+          const data = await parseData(entry);
+          const located = locateNote(String(entry.id)) ?? locateNoteFile(entry.filePath);
+          if (!located) return data;
+          const explicit = parseWriting(readFileSync(located.file, 'utf8'), NOTE_FRONTMATTER).private;
+          const sealed = resolvePrivate(explicit, folderIsPrivate(located.folder, visibility));
+          if (!sealed) return data;
+          return { ...data, draft: true };
+        },
+      });
     },
   };
+}
+
+/** File-path fallback when a collection id is not `notes/...`. */
+function locateNoteFile(filePath?: string): { folder: string; file: string } | null {
+  if (!filePath) return null;
+  const normalized = filePath.replaceAll('\\', '/');
+  const marker = '/src/content/docs/notes/';
+  const at = normalized.lastIndexOf(marker);
+  if (at < 0) return null;
+  const rel = normalized.slice(at + marker.length);
+  const slash = rel.lastIndexOf('/');
+  if (slash <= 0) return null;
+  return { folder: rel.slice(0, slash), file: filePath };
 }
 
 /**
