@@ -1,9 +1,73 @@
 /** Path and file shaping for the sealed editor. No network, no secrets. */
 
 export const LAB_PATH = 'src/data/lab.json';
+export const WRITINGS_FOLDER = 'writings';
+
+/**
+ * Note directories the admin may read or write, relative to src/content/docs/notes/.
+ * Each segment is a slug. This is an exact allowlist, not a pattern over user paths.
+ */
+export const NOTE_FOLDERS = Object.freeze([
+  'theoretical-physics',
+  'quantum-computing',
+  'handbooks',
+  'frontend',
+  'browser',
+  'backend',
+  'databases',
+  'system-programming',
+  'os',
+  'dev-tooling',
+  'conference-talks',
+  'research-papers',
+  'thinking-patterns',
+  'learning-resources/book-notes',
+  'learning-resources/courses',
+  'learning-resources/to-read',
+  'projects',
+  'projects/hacks',
+  'projects/handsfree',
+  'projects/luminajs',
+  'projects/prompt-library',
+  'random-explorations',
+]);
+
+/** Shelves that stay off the public site. Must match src/data/private.ts. */
+export const PRIVATE_NOTE_FOLDERS = Object.freeze([
+  'theoretical-physics',
+  'quantum-computing',
+  'handbooks',
+]);
+
+export const FOLDER_LABELS = Object.freeze({
+  writings: 'Writings',
+  'theoretical-physics': 'Physics',
+  'quantum-computing': 'Quantum computing',
+  handbooks: 'Handbooks',
+  frontend: 'Frontend',
+  browser: 'Browser',
+  backend: 'Backend',
+  databases: 'Databases',
+  'system-programming': 'Systems programming',
+  os: 'Operating systems',
+  'dev-tooling': 'Dev tooling',
+  'conference-talks': 'Conference talks',
+  'research-papers': 'Research papers',
+  'thinking-patterns': 'Thinking patterns',
+  'learning-resources/book-notes': 'Learning resources / Book notes',
+  'learning-resources/courses': 'Learning resources / Courses',
+  'learning-resources/to-read': 'Learning resources / To read',
+  projects: 'Projects',
+  'projects/hacks': 'Projects / Hacks',
+  'projects/handsfree': 'Projects / Handsfree',
+  'projects/luminajs': 'Projects / LuminaJS',
+  'projects/prompt-library': 'Projects / Prompt library',
+  'random-explorations': 'Random explorations',
+});
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const KNOWN_FRONTMATTER = new Set(['title', 'description', 'date', 'private']);
+export const NOTE_FRONTMATTER = new Set(['title', 'description']);
 const ICONS = new Set([
   'brain', 'lines', 'shield', 'art', 'nodes', 'chart', 'wave', 'bloom',
   'plus', 'dash', 'bookmark', 'die', 'cube', 'book',
@@ -11,16 +75,49 @@ const ICONS = new Set([
 const SWATCHES = new Set(['verm', 'sand', 'moss', 'blue', 'black', 'lilac', 'cream', 'rose']);
 const GROUPS = new Set(['here', 'ou', 'sq']);
 
+function isSlug(value) {
+  return typeof value === 'string' && value.length >= 1 && value.length <= 80 && SLUG.test(value);
+}
+
+function isAllowlistedFolder(folder) {
+  if (folder === WRITINGS_FOLDER) return true;
+  if (!NOTE_FOLDERS.includes(folder)) return false;
+  return folder.split('/').every((part) => SLUG.test(part));
+}
+
 export function writingFilePath(slug) {
-  if (typeof slug !== 'string') return null;
-  if (slug.length < 1 || slug.length > 80) return null;
-  if (!SLUG.test(slug)) return null;
-  return `src/content/blog/${slug}.md`;
+  return pageFilePath(WRITINGS_FOLDER, slug, 'md');
+}
+
+/**
+ * Map a folder id + slug to a repo path, or null when it is not on the allowlist.
+ * Folders are exact ids. Slugs are a single path segment. `..` never resolves.
+ */
+export function pageFilePath(folder, slug, extension = 'md') {
+  if (typeof folder !== 'string' || typeof slug !== 'string') return null;
+  if (folder !== folder.trim() || slug !== slug.trim()) return null;
+  if (folder.includes('..') || folder.includes('\\') || folder.includes('\0') || folder.includes('%')) return null;
+  if (slug.includes('..') || slug.includes('/') || slug.includes('\\') || slug.includes('%') || slug.includes('\0')) return null;
+  if (extension !== 'md' && extension !== 'mdx') return null;
+  if (!isSlug(slug) || !isAllowlistedFolder(folder)) return null;
+  if (folder === WRITINGS_FOLDER) {
+    if (extension !== 'md') return null;
+    return `src/content/blog/${slug}.md`;
+  }
+  return `src/content/docs/notes/${folder}/${slug}.${extension}`;
 }
 
 export function isAllowedWritePath(path) {
   if (path === LAB_PATH) return true;
-  return /^src\/content\/blog\/[a-z0-9]+(?:-[a-z0-9]+)*\.md$/.test(path);
+  if (typeof path !== 'string') return false;
+  if (path.includes('..') || path.includes('\\') || path.includes('\0') || path.includes('//') || path.includes('%')) {
+    return false;
+  }
+  const blog = /^src\/content\/blog\/([a-z0-9]+(?:-[a-z0-9]+)*)\.md$/.exec(path);
+  if (blog) return pageFilePath(WRITINGS_FOLDER, blog[1], 'md') === path;
+  const note = /^src\/content\/docs\/notes\/(.+)\/([a-z0-9]+(?:-[a-z0-9]+)*)\.(md|mdx)$/.exec(path);
+  if (!note) return false;
+  return pageFilePath(note[1], note[2], note[3]) === path;
 }
 
 function unquote(value) {
@@ -36,7 +133,7 @@ function unquote(value) {
   return value;
 }
 
-export function parseWriting(text) {
+export function parseWriting(text, known = KNOWN_FRONTMATTER) {
   const source = String(text ?? '').replace(/\r\n/g, '\n');
   const match = source.match(/^---\n([\s\S]*?)\n---\n?/);
   const raw = match ? match[1] : '';
@@ -46,12 +143,25 @@ export function parseWriting(text) {
   const data = {};
   /** @type {string[]} */
   const extra = [];
+  let keepBlock = false;
   for (const line of raw.split('\n')) {
-    if (!line.trim()) continue;
-    const found = line.match(/^([A-Za-z0-9_-]+):\s*(.*)$/);
-    if (!found) continue;
-    if (KNOWN_FRONTMATTER.has(found[1])) data[found[1]] = unquote(found[2].trim());
-    else extra.push(line.trim());
+    if (!line.trim()) {
+      keepBlock = false;
+      continue;
+    }
+    const top = line.match(/^([A-Za-z0-9_-]+):\s*(.*)$/);
+    if (top) {
+      if (known.has(top[1])) {
+        data[top[1]] = unquote(top[2].trim());
+        keepBlock = false;
+      } else {
+        extra.push(line.trimEnd());
+        keepBlock = true;
+      }
+      continue;
+    }
+    if (keepBlock && /^[ \t]/.test(line)) extra.push(line.trimEnd());
+    else keepBlock = false;
   }
   return {
     title: data.title || '',
@@ -113,6 +223,84 @@ export function buildWritingMarkdown(input) {
   }
   lines.push('---', '', body);
   return { text: lines.join('\n') };
+}
+
+function extraLines(input, known) {
+  if (!Array.isArray(input.extra)) return [];
+  /** @type {string[]} */
+  const lines = [];
+  for (const line of input.extra) {
+    if (typeof line !== 'string' || line.length > 400 || /[\r\n\0]/.test(line)) continue;
+    const top = line.match(/^([A-Za-z0-9_-]+):\s*(.*)$/);
+    if (top) {
+      if (known.has(top[1])) continue;
+      lines.push(line.trimEnd());
+      continue;
+    }
+    if (lines.length && /^[ \t]+\S/.test(line)) lines.push(line.trimEnd());
+  }
+  return lines;
+}
+
+export function buildNoteMarkdown(input) {
+  if (!input || typeof input !== 'object') return { error: 'Missing page.' };
+  const title = cleanLine(input.title, 180);
+  if (title === null) return { error: 'Keep the title under 180 characters.' };
+  if (!title) return { error: 'Add a title.' };
+  const description = cleanLine(input.description ?? '', 400);
+  if (description === null) return { error: 'Keep the description under 400 characters.' };
+  let body = String(input.body ?? '').replace(/\r\n/g, '\n');
+  if (body.includes('\0')) return { error: 'The page contains an unsupported character.' };
+  if (body.length > 200_000) return { error: 'That page is too long.' };
+  if (body.length && !body.endsWith('\n')) body += '\n';
+
+  const lines = ['---', `title: ${JSON.stringify(title)}`];
+  if (description) lines.push(`description: ${JSON.stringify(description)}`);
+  lines.push(...extraLines(input, NOTE_FRONTMATTER));
+  lines.push('---', '', body);
+  return { text: lines.join('\n') };
+}
+
+export function parsePage(text, folder) {
+  const known = folder === WRITINGS_FOLDER ? KNOWN_FRONTMATTER : NOTE_FRONTMATTER;
+  return parseWriting(text, known);
+}
+
+export function buildPageMarkdown(folder, input) {
+  if (folder === WRITINGS_FOLDER) return buildWritingMarkdown(input);
+  return buildNoteMarkdown(input);
+}
+
+function normalizeHeading(value) {
+  return String(value ?? '')
+    .replace(/[ \t]+#+\s*$/, '')
+    .replace(/\\([\\`*_{}[\]()#+.!-])/g, '$1')
+    .replace(/[*_`~]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+/**
+ * Drop Markdown h1 lines that repeat the page title. The sealed page already
+ * renders that title once. Fenced code is left untouched.
+ */
+export function markdownWithoutDuplicateTitle(title, markdown) {
+  const source = String(markdown ?? '').replace(/\r\n/g, '\n');
+  const pageTitle = normalizeHeading(title);
+  if (!pageTitle) return source;
+  const parts = source.split(/(```[\s\S]*?```)/g);
+  const next = parts
+    .map((part, index) => {
+      if (index % 2 === 1) return part;
+      return part.replace(/^[ \t]{0,3}#(?!#)[ \t]+([^\n]+)$/gm, (line, text) =>
+        normalizeHeading(text) === pageTitle ? '' : line,
+      );
+    })
+    .join('')
+    .replace(/^\n+/, '')
+    .replace(/\n{3,}/g, '\n\n');
+  return next;
 }
 
 function cleanHref(value) {

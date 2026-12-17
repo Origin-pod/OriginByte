@@ -7,15 +7,24 @@ import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { marked } from 'marked';
-import { parseWriting, writingFilePath } from '../netlify/edge-shared/admin-files.js';
-import { renderArticle, renderSealedIndex } from './sealed-desk.mjs';
+import {
+  FOLDER_LABELS,
+  NOTE_FOLDERS,
+  NOTE_FRONTMATTER,
+  PRIVATE_NOTE_FOLDERS,
+  WRITINGS_FOLDER,
+  markdownWithoutDuplicateTitle,
+  pageFilePath,
+  parseWriting,
+  writingFilePath,
+} from '../netlify/edge-shared/admin-files.js';
+import { headingTexts, renderArticle, renderSealedIndex } from './sealed-desk.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const NOTES = join(ROOT, 'src/content/docs/notes');
 const BLOG = join(ROOT, 'src/content/blog');
 const LAB = join(ROOT, 'src/data/lab.json');
 const OUT = join(ROOT, 'netlify/edge-functions/void.js');
-const SHELVES = ['theoretical-physics', 'quantum-computing', 'handbooks'];
 
 marked.use({ gfm: true });
 
@@ -24,9 +33,29 @@ function escape(value) {
 }
 
 const pages = {};
-const byShelf = new Map();
 
-for (const shelf of SHELVES) {
+function noteHref(folder, slug) {
+  const rel = slug === 'index' ? folder : `${folder}/${slug}`;
+  return `/notes/${rel}/`;
+}
+
+function articleHtml(title, kicker, body) {
+  const source = markdownWithoutDuplicateTitle(title, body);
+  const label = title || 'Note';
+  const flag = kicker ? `<p class="kicker">${escape(kicker)}</p>` : '';
+  return renderArticle(
+    label,
+    `<p class="nav"><a href="/api/void">Sealed shelves</a></p>${flag}<h1>${escape(label)}</h1>${marked.parse(source)}`,
+  );
+}
+
+function assertSingleTitle(html, title) {
+  const key = String(title || 'Note').trim().toLowerCase();
+  const hits = headingTexts(html).filter((text) => text.toLowerCase() === key);
+  if (hits.length > 1) throw new Error(`Heading rendered ${hits.length} times: ${title}`);
+}
+
+for (const shelf of PRIVATE_NOTE_FOLDERS) {
   const files = [];
   const walk = async (folder) => {
     for (const entry of await readdir(folder, { withFileTypes: true })) {
@@ -36,27 +65,15 @@ for (const shelf of SHELVES) {
     }
   };
   await walk(join(NOTES, shelf));
-  const notes = [];
   for (const file of files.sort()) {
-    const raw = await readFile(file, 'utf8');
-    const parsed = parseWriting(raw);
+    const parsed = parseWriting(await readFile(file, 'utf8'), NOTE_FRONTMATTER);
     const rel = relative(NOTES, file).replace(/\.mdx?$/, '').replace(/\\/g, '/');
     const href = `/notes/${rel.endsWith('/index') || rel === 'index' ? rel.replace(/\/?index$/, '') : rel}/`.replace(/\/{2,}/g, '/');
-    const html = renderArticle(
-      parsed.title || 'Note',
-      `<p class="nav"><a href="/api/void">Sealed shelves</a></p><h1>${escape(parsed.title || 'Note')}</h1>${marked.parse(parsed.body)}`,
-    );
+    const html = articleHtml(parsed.title || 'Note', '', parsed.body);
+    assertSingleTitle(html, parsed.title || 'Note');
     pages[href] = html;
-    notes.push({ href, title: parsed.title || 'Note' });
   }
-  byShelf.set(shelf, notes);
 }
-
-const shelfHtml = SHELVES.map((shelf) => {
-  const notes = byShelf.get(shelf) ?? [];
-  const links = notes.map((note) => `<li><a href="${note.href}">${escape(note.title)}</a></li>`).join('');
-  return `<h2>${escape(shelf.replace(/-/g, ' '))}</h2><ul class="notes">${links}</ul>`;
-}).join('');
 
 const writingNames = (await readdir(BLOG)).filter((name) => !name.startsWith('.')).sort();
 const writings = [];
@@ -80,16 +97,73 @@ writings.sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.slug.loc
 
 for (const post of writings) {
   if (!post.private) continue;
-  pages[post.href] = renderArticle(
-    post.title,
-    `<p class="nav"><a href="/api/void">Sealed shelves</a></p><p class="kicker">Private</p><h1>${escape(post.title)}</h1>${marked.parse(post.body)}`,
-  );
+  const html = articleHtml(post.title, 'Private', post.body);
+  assertSingleTitle(html, post.title);
+  pages[post.href] = html;
+}
+
+async function notePages(folder) {
+  const dir = join(NOTES, folder);
+  const entries = (await readdir(dir, { withFileTypes: true })).filter((entry) => entry.isFile() && /\.mdx?$/.test(entry.name));
+  const notes = [];
+  for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+    const ext = entry.name.endsWith('.mdx') ? 'mdx' : 'md';
+    const slug = entry.name.slice(0, -(ext.length + 1));
+    if (!pageFilePath(folder, slug, ext)) throw new Error(`Note filename is not editable: ${folder}/${entry.name}`);
+    const parsed = parseWriting(await readFile(join(dir, entry.name), 'utf8'), NOTE_FRONTMATTER);
+    notes.push({
+      slug,
+      ext,
+      href: noteHref(folder, slug),
+      title: parsed.title || slug,
+      description: parsed.description,
+      body: parsed.body,
+      extra: parsed.extra,
+    });
+  }
+  notes.sort((a, b) => a.title.localeCompare(b.title) || a.slug.localeCompare(b.slug));
+  return notes;
+}
+
+const folders = [
+  {
+    id: WRITINGS_FOLDER,
+    label: FOLDER_LABELS[WRITINGS_FOLDER],
+    private: false,
+    pages: writings.map((post) => ({
+      slug: post.slug,
+      ext: 'md',
+      href: post.href,
+      title: post.title,
+      date: post.date,
+      description: post.description,
+      private: post.private,
+      body: post.body,
+      extra: post.extra,
+    })),
+  },
+];
+for (const folder of NOTE_FOLDERS) {
+  if (!FOLDER_LABELS[folder]) throw new Error(`Missing folder label: ${folder}`);
+  folders.push({
+    id: folder,
+    label: FOLDER_LABELS[folder],
+    private: PRIVATE_NOTE_FOLDERS.includes(folder),
+    pages: await notePages(folder),
+  });
 }
 
 const lab = JSON.parse(await readFile(LAB, 'utf8'));
 if (!Array.isArray(lab)) throw new Error('src/data/lab.json must be a list');
 
-pages['/api/void'] = await renderSealedIndex({ shelfHtml, writings, lab });
+pages['/api/void'] = await renderSealedIndex({ folders, lab });
+const indexHeadings = headingTexts(pages['/api/void']);
+const seen = new Map();
+for (const text of indexHeadings) {
+  const key = text.toLowerCase();
+  seen.set(key, (seen.get(key) || 0) + 1);
+  if (seen.get(key) > 1) throw new Error(`Sealed shelves heading rendered twice: ${text}`);
+}
 
 async function treeHas(dir, needle) {
   if (!existsSync(dir)) return false;
@@ -125,6 +199,9 @@ if (existsSync(distBlog)) {
       throw new Error(`Private writing linked from the public blog index: ${post.slug}`);
     }
   }
+  const dist = join(ROOT, 'dist');
+  if (await treeHas(dist, '/api/void-admin')) throw new Error('Admin API path leaked into dist/');
+  if (await treeHas(dist, 'id="desk-data"')) throw new Error('Sealed editor leaked into dist/');
 }
 
 const current = await readFile(OUT, 'utf8');
