@@ -56,7 +56,6 @@ body[data-page="post"]{--colw:620px}
 .tl .tseg{position:absolute;bottom:26px;height:22px;border-radius:6px;background:var(--surface);font:11px/22px var(--sans);color:var(--txt);padding:0 8px;white-space:nowrap;overflow:hidden;transition:background .25s,color .25s,transform .4s var(--spring);display:block}
 .tl .tseg:hover{transform:translateY(-3px);color:var(--ink)}
 .tl .tseg.now{background:var(--acc);color:var(--acc-ink)}
-.tl .tseg.edu{background:repeating-linear-gradient(135deg,var(--surface) 0 4px,transparent 4px 8px);box-shadow:inset 0 0 0 1px var(--hair)}
 /* jobs */
 .job{display:grid;grid-template-columns:120px 1fr;gap:20px;padding:28px 0;border-top:1px solid var(--hair);scroll-margin-top:90px}
 .job .when{font:12px/1.75 var(--mono);color:var(--soft)}
@@ -83,11 +82,10 @@ body[data-page="post"]{--colw:620px}
 .skills dt{font:12px/1.9 var(--mono);color:var(--soft)}
 .skills dd{color:var(--ink)}
 .skills dd span{color:var(--soft)}
-.edu{display:grid;grid-template-columns:120px 1fr;gap:20px;padding:6px 0}
 @media (max-width:640px){
  .hdr .who .h1{font-size:40px}
  .summary{font-size:19px}
- .job,.edu,.skills{grid-template-columns:1fr;gap:4px}
+ .job,.skills{grid-template-columns:1fr;gap:4px}
  .skills dd{margin-bottom:8px}
  .job.cur::before{display:none}
  .proj{grid-template-columns:1fr}.proj svg{max-width:180px}

@@ -14,6 +14,9 @@ const SHELVES = [
   ['currently-reading', 'reading'],
   ['read', 'read'],
 ];
+/** The site shows one current book. Goodreads currently-reading is replaced with this title. */
+const CURRENT_READ = { title: 'The Cold Start Problem', author: 'Andrew Chen', status: 'reading' };
+const isCurrentRead = (book) => /^the cold start problem\b/i.test(book.title);
 
 const decode = (value) =>
   value
@@ -158,11 +161,19 @@ if (!next.length) {
   console.warn('Keeping the committed Goodreads snapshot.');
   process.exit(0);
 }
-next = dedupe(next).map(({ title, author, status }) => ({
+const synced = dedupe(next).map(({ title, author, status }) => ({
   title,
   ...(author ? { author } : {}),
   status,
 }));
+const fromShelf = synced.find((book) => book.status === 'reading' && isCurrentRead(book));
+const current = fromShelf
+  ? { title: fromShelf.title, author: fromShelf.author || CURRENT_READ.author, status: 'reading' }
+  : CURRENT_READ;
+next = [
+  current,
+  ...synced.filter((book) => book.status === 'read' && !isCurrentRead(book)),
+];
 await writeFile(DEST, JSON.stringify(next, null, 2) + '\n');
 const counts = Object.fromEntries(SHELVES.map(([, status]) => [status, next.filter((book) => book.status === status).length]));
 console.log(`Wrote ${next.length} books via ${via}`, counts);

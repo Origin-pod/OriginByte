@@ -2,7 +2,7 @@
 import IndexLayout from '../layouts/IndexLayout.astro';
 import SiteFooter from '../components/chrome/SiteFooter.astro';
 import { site } from '../data/site';
-import { timeline, jobs, skills, project, education, type Bullet } from '../data/resume';
+import { timeline, jobs, skills, project, type Bullet } from '../data/resume';
 
 function isNested(b: Bullet): b is { text: string; children: string[] } {
   return typeof b !== 'string';
@@ -94,17 +94,6 @@ function isNested(b: Bullet): b is { text: string; children: string[] } {
           </>
         ))}
       </dl>
-    </section>
-
-    <section id="edu" style="scroll-margin-top:90px">
-      <div class="sh" data-r><h2><span>04</span>Education</h2></div>
-      <div class="edu" data-r>
-        <div class="mono muted" style="font-size:12px">{education.when}</div>
-        <div>
-          <b>{education.school}</b>
-          <div>{education.detail} · CGPA <b>{education.cgpa}</b>/10</div>
-        </div>
-      </div>
     </section>
     <SiteFooter />
   </main>

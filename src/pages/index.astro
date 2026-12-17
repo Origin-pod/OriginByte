@@ -9,8 +9,7 @@ import { homeShelves, shelfMeta } from '../data/shelves';
 import { isPublicWriting, writingMeta } from '../data/writing';
 
 const publicShelves = homeShelves.filter((id) => !isPrivateShelf(id));
-const readingBooks = library.filter((book) => book.status === 'reading');
-const readingLine = readingBooks.map((book) => book.title).join(', ');
+const currentRead = library.find((book) => book.status === 'reading');
 
 const posts = (await getCollection('blog'))
   .filter(isPublicWriting)
@@ -44,7 +43,7 @@ const fmt = (date?: Date) =>
       <dl class="now" data-r>
         <dt>now</dt><dd><b>Agent Discovery</b> at Harness</dd>
         <dt>shipped</dt><dd><b>DB Simulator</b>, a database you build from parts</dd>
-        {readingLine && <><dt>reading</dt><dd>Currently reading: <b>{readingLine}</b></dd></>}
+        {currentRead && <><dt>reading</dt><dd>Currently reading: <b>{currentRead.title}</b>{currentRead.author && <> by {currentRead.author}</>}</dd></>}
         <dt>based</dt><dd>Bengaluru · <span class="mono ist" style="font-size:13px">--:--</span> IST</dd>
       </dl>
     </div>
@@ -61,7 +60,6 @@ const fmt = (date?: Date) =>
         <a class="row" href="/work/#harness" data-s="harness angular d3 security agents"><span class="t">Harness</span><span class="d">Senior Software Engineer · App &amp; API Security</span><span class="m">now</span></a>
         <a class="row" href="/work/#glean" data-s="glean react agents llm slack"><span class="t">Glean</span><span class="d">Software Engineer · Agent Builder</span><span class="m">2024</span></a>
         <a class="row" href="/work/#tekion" data-s="tekion next react ecommerce"><span class="t">Tekion</span><span class="d">Software Engineer · OEM e-commerce, 300k+ monthly users</span><span class="m">2022</span></a>
-        <a class="row" href="/work/#edu" data-s="iiit bhopal education"><span class="t">IIIT Bhopal</span><span class="d">B.Tech, Information Technology · CGPA 9.35</span><span class="m">2018</span></a>
       </div>
     </section>
 
@@ -102,20 +100,6 @@ const fmt = (date?: Date) =>
             <span class="t">{meta.short}</span>
             <span class="d">{meta.dek}</span>
             <span class="m">{fmt(post.data.date)}</span>
-          </a>
-        ))}
-      </div>
-    </section>
-
-    <section data-sec="library" data-r>
-      <div class="sh"><h2><span>05</span>Library</h2><a href="/library/">full shelf <span class="arr">↗</span></a></div>
-      <div class="list reads">
-        {readingBooks.map((book) => (
-          <a class="row" href="/library/" data-s={`${book.title} ${book.author ?? ''}`}>
-            <span class="t">
-              {book.title}
-              {book.author && <span class="d">{book.author}</span>}
-            </span>
           </a>
         ))}
       </div>
