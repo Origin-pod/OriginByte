@@ -6,6 +6,7 @@ import { existsSync } from 'node:fs';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gzipSync, gunzipSync } from 'node:zlib';
 import { marked } from 'marked';
 import {
   FOLDER_LABELS,
@@ -161,18 +162,54 @@ for (const text of indexHeadings) {
   if (seen.get(key) > 1) throw new Error(`Sealed shelves heading rendered twice: ${text}`);
 }
 
-const catalog = {
-  private: privateHrefs,
-  publicExceptions,
-  privatePrefixes,
-  read,
-};
-
 function replaceMarker(source, startToken, endToken, value) {
   const start = source.indexOf(startToken);
   const end = source.lastIndexOf(endToken);
   if (start < 0 || end < start) throw new Error(`void.js is missing ${startToken}`);
   return `${source.slice(0, start)}${startToken} ${value} ${endToken}${source.slice(end + endToken.length)}`;
+}
+
+// Netlify's edge bundler fails on a multi-megabyte source line. Keep every
+// emitted line short, and gzip each page so a request inflates only that page.
+const CHUNK = 2000;
+const MAX_LINE = 8000;
+
+function chunkString(value) {
+  const chunks = [];
+  for (let i = 0; i < value.length; i += CHUNK) chunks.push(value.slice(i, i + CHUNK));
+  return chunks;
+}
+
+function packBytes(bytes) {
+  return chunkString(gzipSync(bytes).toString('base64'));
+}
+
+function emitArray(chunks, indent) {
+  if (!chunks.length) return '[]';
+  const pad = `${indent}  `;
+  return `[\n${chunks.map((chunk) => `${pad}${JSON.stringify(chunk)}`).join(',\n')}\n${indent}]`;
+}
+
+function emitCatalog(meta, pages) {
+  const lines = ['{'];
+  lines.push(`  "meta": ${emitArray(packBytes(Buffer.from(JSON.stringify(meta), 'utf8')), '  ')},`);
+  lines.push('  "read": {');
+  const entries = Object.entries(pages);
+  entries.forEach(([key, html], index) => {
+    const packed = packBytes(Buffer.from(html, 'utf8'));
+    const back = gunzipSync(Buffer.from(packed.join(''), 'base64')).toString('utf8');
+    if (back !== html) throw new Error(`Sealed page did not round-trip: ${key}`);
+    const comma = index === entries.length - 1 ? '' : ',';
+    lines.push(`    ${JSON.stringify(key)}: ${emitArray(packed, '    ')}${comma}`);
+  });
+  lines.push('  }');
+  lines.push('}');
+  return lines.join('\n');
+}
+
+function assertShortLines(label, source) {
+  const longest = source.split('\n').reduce((max, line) => Math.max(max, line.length), 0);
+  if (longest > MAX_LINE) throw new Error(`${label} has a ${longest}-character line; the edge bundler rejects it`);
 }
 
 async function treeHas(dir, needle) {
@@ -234,8 +271,16 @@ if (existsSync(distRoot)) {
 
 const editor = await readFile(CLIENT, 'utf8');
 if (editor.includes('</script>')) throw new Error('sealed desk client cannot contain a closing script tag');
+const emitted = emitCatalog(
+  { private: privateHrefs, publicExceptions, privatePrefixes },
+  read,
+);
+const emittedEditor = emitArray(chunkString(editor), '');
+assertShortLines('sealed catalog', emitted);
+assertShortLines('sealed editor', emittedEditor);
 let source = await readFile(OUT, 'utf8');
-source = replaceMarker(source, '/* BEGIN_PAGES */', '/* END_PAGES */', JSON.stringify(catalog));
-source = replaceMarker(source, '/* BEGIN_EDITOR */', '/* END_EDITOR */', JSON.stringify(editor));
+source = replaceMarker(source, '/* BEGIN_PAGES */', '/* END_PAGES */', emitted);
+source = replaceMarker(source, '/* BEGIN_EDITOR */', '/* END_EDITOR */', emittedEditor);
+assertShortLines('void.js', source);
 await writeFile(OUT, source);
 console.log(`private pages: ${privateHrefs.length} (read views: ${Object.keys(read).length - 1})`);

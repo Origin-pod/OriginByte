@@ -1,7 +1,44 @@
 import { authed, notFound, safeEqual, sign, VOID_SESSION_MS, VOID_SESSION_SECONDS } from '../edge-shared/void-auth.js';
 
-const catalog = /* BEGIN_PAGES */ {"private":[],"publicExceptions":[],"privatePrefixes":[],"read":{}} /* END_PAGES */;
-const editorJs = /* BEGIN_EDITOR */ "" /* END_EDITOR */;
+// Pages are gzip+base64 chunks, one page at a time. A single multi-megabyte
+// line makes Netlify's edge bundler fail the deploy.
+const catalog = /* BEGIN_PAGES */ {"meta":[],"read":{}} /* END_PAGES */;
+const editorChunks = /* BEGIN_EDITOR */ [] /* END_EDITOR */;
+const editorJs = Array.isArray(editorChunks) ? editorChunks.join('') : '';
+
+let metaPromise;
+const pageCache = new Map();
+
+function bytesFromBase64(value) {
+  const binary = atob(value);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+async function inflate(chunks) {
+  const bytes = bytesFromBase64(chunks.join(''));
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return new Response(stream).text();
+}
+
+function meta() {
+  if (!metaPromise) {
+    metaPromise = !catalog.meta || !catalog.meta.length
+      ? Promise.resolve({ private: [], publicExceptions: [], privatePrefixes: [] })
+      : inflate(catalog.meta).then((text) => JSON.parse(text));
+  }
+  return metaPromise;
+}
+
+async function pageHtml(key) {
+  if (pageCache.has(key)) return pageCache.get(key);
+  const chunks = catalog.read && catalog.read[key];
+  if (!chunks || !chunks.length) return undefined;
+  const html = await inflate(chunks);
+  pageCache.set(key, html);
+  return html;
+}
 
 function html(body) {
   const token = '<!--OB_EDITOR-->';
@@ -21,19 +58,14 @@ function list(value) {
   return Array.isArray(value) ? value : [];
 }
 
-function readMap() {
-  const read = catalog && catalog.read;
-  return read && typeof read === 'object' ? read : {};
-}
-
 function norm(pathname) {
   if (pathname.length > 1 && pathname.endsWith('/')) return pathname.slice(0, -1);
   return pathname;
 }
 
-function underPrivateFolder(pathname) {
+function underPrivateFolder(pathname, sealed) {
   const path = norm(pathname);
-  const prefixes = list(catalog.privatePrefixes).slice().sort((a, b) => b.length - a.length);
+  const prefixes = list(sealed.privatePrefixes).slice().sort((a, b) => b.length - a.length);
   return prefixes.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
 }
 
@@ -65,20 +97,20 @@ export default async (request, context) => {
       return new Response(null, { status: 303, headers: { location: '/api/void', 'cache-control': 'no-store' } });
     }
     if (!(await authed(cookie, secret))) return notFound();
-    const index = readMap()['/api/void'];
-    return html(index || '');
+    return html((await pageHtml('/api/void')) || '');
   }
 
   const key = url.pathname.endsWith('/') ? url.pathname : `${url.pathname}/`;
-  const page = Object.hasOwn(readMap(), key) ? readMap()[key] : undefined;
+  const sealed = await meta();
   if (await authed(cookie, secret)) {
     // Authenticated visits get the calm read view, including pages that are also public files.
+    const page = await pageHtml(key);
     if (page) return html(page);
     return context.next();
   }
-  if (list(catalog.private).includes(key)) return notFound();
-  if (list(catalog.publicExceptions).includes(key)) return context.next();
-  if (underPrivateFolder(url.pathname)) return notFound();
+  if (list(sealed.private).includes(key)) return notFound();
+  if (list(sealed.publicExceptions).includes(key)) return context.next();
+  if (underPrivateFolder(url.pathname, sealed)) return notFound();
   return context.next();
 };
 
