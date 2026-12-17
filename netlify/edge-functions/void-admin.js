@@ -5,12 +5,13 @@
 import { requireAdmin } from '../edge-shared/void-auth.js';
 import {
   LAB_PATH,
-  buildWritingMarkdown,
+  WRITINGS_FOLDER,
+  buildPageMarkdown,
   formatLab,
   isAllowedWritePath,
-  parseWriting,
+  pageFilePath,
+  parsePage,
   sanitizeLabEntries,
-  writingFilePath,
 } from '../edge-shared/admin-files.js';
 
 const REPO = 'Origin-pod/OriginByte';
@@ -146,38 +147,74 @@ async function readJson(request) {
   }
 }
 
-async function getWriting(token, branch, url) {
-  const slug = url.searchParams.get('slug') || '';
-  const path = writingFilePath(slug);
-  if (!path) return json({ error: 'Slug must be lowercase letters, numbers, and hyphens.' }, 400);
-  const file = await readRepoFile(token, branch, path);
-  if (!file) return json({ error: 'That writing is not on the branch yet.' }, 404);
-  const parsed = parseWriting(file.text);
-  return json({ slug, ...parsed });
+function pageExtension(value, create) {
+  if (value == null || value === '' || value === 'md') return 'md';
+  if (value === 'mdx' && create !== true) return 'mdx';
+  return null;
 }
 
-async function putWriting(token, branch, request) {
-  const body = await readJson(request);
-  if (body.error) return json({ error: body.error }, 400);
-  const slug = body.value.slug;
-  const path = writingFilePath(slug);
-  if (!path) return json({ error: 'Slug must be lowercase letters, numbers, and hyphens.' }, 400);
-  const markdown = buildWritingMarkdown(body.value);
+async function getPage(token, branch, url) {
+  const folder = url.searchParams.get('folder') || WRITINGS_FOLDER;
+  const slug = url.searchParams.get('slug') || '';
+  const ext = pageExtension(url.searchParams.get('ext'), false);
+  const path = ext ? pageFilePath(folder, slug, ext) : null;
+  if (!path) return json({ error: 'That folder or slug is not editable.' }, 400);
+  const file = await readRepoFile(token, branch, path);
+  if (!file) return json({ error: 'That page is not on the branch yet.' }, 404);
+  return json({ folder, slug, ext, path, ...parsePage(file.text, folder) });
+}
+
+async function putPageValue(token, branch, value) {
+  const folder = typeof value.folder === 'string' && value.folder ? value.folder : WRITINGS_FOLDER;
+  const create = value.create === true;
+  const ext = pageExtension(value.ext, create);
+  if (!ext) return json({ error: 'New pages are Markdown (.md) files.' }, 400);
+  const path = pageFilePath(folder, value.slug, ext);
+  if (!path) return json({ error: 'That folder or slug is not editable.' }, 400);
+  const markdown = buildPageMarkdown(folder, value);
   if (markdown.error) return json({ error: markdown.error }, 400);
   const existing = await readRepoFile(token, branch, path);
-  const create = body.value.create === true;
-  if (create && existing) return json({ error: 'A writing with that slug already exists.' }, 409);
-  if (!create && !existing) return json({ error: 'That writing does not exist yet.' }, 404);
-  const title = String(body.value.title || 'writing').replace(/[\r\n]/g, ' ').slice(0, 72);
+  if (create && existing) return json({ error: 'A page with that name already exists in that folder.' }, 409);
+  if (!create && !existing) return json({ error: 'That page does not exist yet.' }, 404);
+  const title = String(value.title || 'page').replace(/[\r\n]/g, ' ').slice(0, 72);
+  const kind = folder === WRITINGS_FOLDER ? 'writing' : 'page';
   const result = await writeRepoFile(
     token,
     branch,
     path,
     markdown.text,
     existing?.sha,
-    `${create ? 'Add writing' : 'Update writing'}: ${title}`,
+    `${create ? 'Add' : 'Update'} ${kind}: ${title}`,
   );
-  return json({ ok: true, path, commitUrl: result.url, commitSha: result.sha, unchanged: result.unchanged });
+  return json({
+    ok: true,
+    path,
+    folder,
+    slug: value.slug,
+    ext,
+    commitUrl: result.url,
+    commitSha: result.sha,
+    unchanged: result.unchanged,
+  });
+}
+
+async function putPage(token, branch, request) {
+  const body = await readJson(request);
+  if (body.error) return json({ error: body.error }, 400);
+  return putPageValue(token, branch, body.value);
+}
+
+async function getWriting(token, branch, url) {
+  const params = new URL(url.href);
+  params.searchParams.set('folder', WRITINGS_FOLDER);
+  if (!params.searchParams.get('ext')) params.searchParams.set('ext', 'md');
+  return getPage(token, branch, params);
+}
+
+async function putWriting(token, branch, request) {
+  const body = await readJson(request);
+  if (body.error) return json({ error: body.error }, 400);
+  return putPageValue(token, branch, { ...body.value, folder: WRITINGS_FOLDER, ext: 'md' });
 }
 
 async function getLab(token, branch) {
@@ -225,17 +262,16 @@ async function route(request) {
 
   const url = new URL(request.url);
   const pathname = url.pathname.replace(/\/$/, '');
+  const routes = new Set(['/api/void-admin/writing', '/api/void-admin/page', '/api/void-admin/lab']);
+  if (routes.has(pathname) && request.method !== 'GET' && request.method !== 'PUT') {
+    return json({ error: 'Use GET or PUT.' }, 405);
+  }
+  if (pathname === '/api/void-admin/page' && request.method === 'GET') return getPage(token, branch, url);
+  if (pathname === '/api/void-admin/page' && request.method === 'PUT') return putPage(token, branch, request);
   if (pathname === '/api/void-admin/writing' && request.method === 'GET') return getWriting(token, branch, url);
   if (pathname === '/api/void-admin/writing' && request.method === 'PUT') return putWriting(token, branch, request);
   if (pathname === '/api/void-admin/lab' && request.method === 'GET') return getLab(token, branch);
   if (pathname === '/api/void-admin/lab' && request.method === 'PUT') return putLab(token, branch, request);
-  if (
-    (pathname === '/api/void-admin/writing' || pathname === '/api/void-admin/lab') &&
-    request.method !== 'GET' &&
-    request.method !== 'PUT'
-  ) {
-    return json({ error: 'Use GET or PUT.' }, 405);
-  }
   return new Response('Not found', {
     status: 404,
     headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
@@ -254,5 +290,5 @@ export default async (request, context) => {
 };
 
 export const config = {
-  path: ['/api/void-admin/writing', '/api/void-admin/lab'],
+  path: ['/api/void-admin/writing', '/api/void-admin/page', '/api/void-admin/lab'],
 };

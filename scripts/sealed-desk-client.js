@@ -4,12 +4,14 @@
   var dataNode = document.getElementById('desk-data');
   if (!dataNode) return;
   var data = JSON.parse(dataNode.textContent || '{}');
-  var writings = Array.isArray(data.writings) ? data.writings : [];
+  var pages = Array.isArray(data.pages) ? data.pages : [];
   var lab = Array.isArray(data.lab) ? data.lab : [];
   var slugLocked = false;
   var slugTouched = false;
   var isPrivate = false;
   var extra = [];
+  var currentExt = 'md';
+  var editing = false;
   var editingLab = null;
   var busy = false;
 
@@ -18,16 +20,16 @@
   var dateEl = document.getElementById('date');
   var descriptionEl = document.getElementById('description');
   var bodyEl = document.getElementById('body');
-  var editorEl = document.getElementById('editor');
-  var headingEl = document.getElementById('editor-heading');
+  var folderEl = document.getElementById('folder');
+  var headingEl = document.getElementById('compose-heading');
   var slugHint = document.getElementById('slug-file');
   var saveStatus = document.getElementById('save-status');
   var labStatus = document.getElementById('lab-status');
   var labTitle = document.getElementById('lab-title');
   var labHref = document.getElementById('lab-href');
   var labBlurb = document.getElementById('lab-blurb');
+  var labGroup = document.getElementById('lab-group');
   var labSubmit = document.getElementById('lab-submit');
-  var labCancel = document.getElementById('lab-cancel');
 
   function today() {
     var d = new Date();
@@ -56,6 +58,28 @@
       .replace(/"/g, '&quot;');
   }
 
+  function normalizeHeading(value) {
+    return String(value || '')
+      .replace(/[ \t]+#+\s*$/, '')
+      .replace(/[*_`~]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toLowerCase();
+  }
+
+  function withoutDuplicateTitle(title, source) {
+    var text = String(source || '').replace(/\r\n/g, '\n');
+    var pageTitle = normalizeHeading(title);
+    if (!pageTitle) return text;
+    var parts = text.split(/(```[\s\S]*?```)/g);
+    return parts.map(function (part, index) {
+      if (index % 2 === 1) return part;
+      return part.replace(/^[ \t]{0,3}#(?!#)[ \t]+([^\n]+)$/gm, function (line, heading) {
+        return normalizeHeading(heading) === pageTitle ? '' : line;
+      });
+    }).join('').replace(/^\n+/, '').replace(/\n{3,}/g, '\n\n');
+  }
+
   function inline(source) {
     var text = escapeHtml(source);
     var codes = [];
@@ -76,8 +100,7 @@
 
   function renderMarkdown(source) {
     var fences = [];
-    var normalized = String(source || '').replace(/\r\n/g, '\n');
-    var text = normalized.replace(/```[^\n]*\n([\s\S]*?)```/g, function (_, code) {
+    var text = String(source || '').replace(/\r\n/g, '\n').replace(/```[^\n]*\n([\s\S]*?)```/g, function (_, code) {
       fences.push('<pre><code>' + escapeHtml(code.replace(/\n$/, '')) + '</code></pre>');
       return '\n\u0001F' + (fences.length - 1) + '\n';
     });
@@ -148,11 +171,18 @@
   function updatePreview() {
     var title = titleEl.value.trim();
     var heading = title ? '<h1>' + escapeHtml(title) + '</h1>' : '';
-    document.getElementById('preview').innerHTML = heading + renderMarkdown(bodyEl.value);
+    document.getElementById('preview').innerHTML = heading + renderMarkdown(withoutDuplicateTitle(title, bodyEl.value));
+  }
+
+  function filePath(folder, slug, ext) {
+    if (!slug) return '';
+    if (folder === 'writings') return 'src/content/blog/' + slug + '.md';
+    return 'src/content/docs/notes/' + folder + '/' + slug + '.' + (ext || 'md');
   }
 
   function showSlugHint() {
     var slug = slugEl.value.trim();
+    var folder = folderEl.value;
     if (!slug) {
       slugHint.textContent = slugLocked ? '' : 'The slug is filled in from the title until you edit it.';
       return;
@@ -161,7 +191,14 @@
       slugHint.textContent = 'Use lowercase letters, numbers, and single hyphens.';
       return;
     }
-    slugHint.textContent = 'src/content/blog/' + slug + '.md';
+    slugHint.textContent = filePath(folder, slug, currentExt);
+  }
+
+  function syncFolderFields() {
+    var writings = folderEl.value === 'writings';
+    document.getElementById('date-wrap').hidden = !writings;
+    document.getElementById('vis-wrap').hidden = !writings;
+    showSlugHint();
   }
 
   function setPrivate(value) {
@@ -181,36 +218,90 @@
     node.textContent = '';
   }
 
-  function openEditor() {
-    editorEl.hidden = false;
-    editorEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  function showIndex() {
+    document.getElementById('view-index').hidden = false;
+    document.getElementById('view-compose').hidden = true;
+    document.getElementById('add-open').hidden = false;
   }
 
-  function openNew() {
-    slugLocked = false;
-    slugTouched = false;
-    extra = [];
-    headingEl.textContent = 'New writing';
+  function showCompose() {
+    document.getElementById('view-index').hidden = true;
+    document.getElementById('view-compose').hidden = false;
+    document.getElementById('add-open').hidden = true;
+    window.scrollTo(0, 0);
+  }
+
+  function setMode(mode) {
+    document.getElementById('mode-choice').hidden = editing;
+    document.getElementById('mode-hint').hidden = editing || mode != null;
+    document.getElementById('mode-link').setAttribute('aria-pressed', mode === 'link' ? 'true' : 'false');
+    document.getElementById('mode-page').setAttribute('aria-pressed', mode === 'page' ? 'true' : 'false');
+    document.getElementById('link-form').hidden = mode !== 'link';
+    document.getElementById('page-form').hidden = mode !== 'page';
+  }
+
+  function resetPageFields() {
     titleEl.value = '';
     slugEl.value = '';
     slugEl.readOnly = false;
     dateEl.value = today();
     descriptionEl.value = '';
     bodyEl.value = '';
+    extra = [];
+    currentExt = 'md';
     setPrivate(false);
     setPane('write');
     clearStatus(saveStatus);
-    showSlugHint();
     updatePreview();
-    openEditor();
-    titleEl.focus();
   }
 
-  function applyWriting(doc) {
+  function resetLinkFields() {
+    editingLab = null;
+    labTitle.value = '';
+    labHref.value = '';
+    labBlurb.value = '';
+    labGroup.value = '';
+    labSubmit.textContent = 'Save link';
+    clearStatus(labStatus);
+  }
+
+  function openAdd() {
+    editing = false;
+    slugLocked = false;
+    slugTouched = false;
+    folderEl.disabled = false;
+    folderEl.value = 'writings';
+    headingEl.textContent = 'Add';
+    resetPageFields();
+    resetLinkFields();
+    syncFolderFields();
+    setMode(null);
+    showCompose();
+    document.getElementById('mode-link').focus();
+  }
+
+  function chooseMode(mode) {
+    if (editing) return;
+    headingEl.textContent = 'Add';
+    setMode(mode);
+    if (mode === 'page') {
+      syncFolderFields();
+      folderEl.focus();
+    } else {
+      labSubmit.textContent = editingLab === null ? 'Save link' : 'Save link';
+      labTitle.focus();
+    }
+  }
+
+  function applyPage(doc) {
+    editing = true;
     slugLocked = true;
     slugTouched = true;
     extra = Array.isArray(doc.extra) ? doc.extra : [];
-    headingEl.textContent = 'Edit writing';
+    currentExt = doc.ext === 'mdx' ? 'mdx' : 'md';
+    folderEl.value = doc.folder || 'writings';
+    folderEl.disabled = true;
+    headingEl.textContent = folderEl.value === 'writings' ? 'Edit writing' : 'Edit page';
     titleEl.value = doc.title || '';
     slugEl.value = doc.slug || '';
     slugEl.readOnly = true;
@@ -220,33 +311,45 @@
     setPrivate(doc.private === true);
     setPane('write');
     clearStatus(saveStatus);
-    showSlugHint();
+    syncFolderFields();
     updatePreview();
-    openEditor();
+    setMode('page');
+    showCompose();
     bodyEl.focus();
   }
 
-  function findWriting(slug) {
-    for (var i = 0; i < writings.length; i++) {
-      if (writings[i].slug === slug) return writings[i];
+  function findPage(folder, slug) {
+    for (var i = 0; i < pages.length; i++) {
+      if (pages[i].folder === folder && pages[i].slug === slug) return pages[i];
     }
     return null;
   }
 
-  async function openEdit(slug) {
-    var local = findWriting(slug);
+  async function openPage(folder, slug, ext) {
+    var local = findPage(folder, slug);
+    if (local) applyPage(local);
+    else {
+      editing = true;
+      slugLocked = true;
+      folderEl.value = folder;
+      folderEl.disabled = true;
+      slugEl.value = slug;
+      slugEl.readOnly = true;
+      currentExt = ext === 'mdx' ? 'mdx' : 'md';
+      headingEl.textContent = folder === 'writings' ? 'Edit writing' : 'Edit page';
+      setMode('page');
+      showCompose();
+    }
     var fresh = null;
     try {
-      var res = await fetch('/api/void-admin/writing?slug=' + encodeURIComponent(slug), { credentials: 'same-origin' });
+      var query = 'folder=' + encodeURIComponent(folder) + '&slug=' + encodeURIComponent(slug) + '&ext=' + encodeURIComponent(ext || (local && local.ext) || 'md');
+      var res = await fetch('/api/void-admin/page?' + query, { credentials: 'same-origin' });
       var type = res.headers.get('content-type') || '';
       if (res.ok && type.indexOf('json') !== -1) fresh = await res.json();
     } catch (error) {
       fresh = null;
     }
-    var doc = fresh && fresh.slug ? fresh : local;
-    if (!doc) return;
-    if (!doc.slug) doc.slug = slug;
-    applyWriting(doc);
+    if (fresh && fresh.slug) applyPage(fresh);
   }
 
   function wrap(before, after) {
@@ -331,10 +434,66 @@
     return payload.error || 'Save failed.';
   }
 
-  async function saveWriting(event) {
+  function listFor(folder) {
+    return document.querySelector('[data-folder-list="' + CSS.escape(folder) + '"]');
+  }
+
+  function rememberPage(doc) {
+    var found = false;
+    pages = pages.map(function (page) {
+      if (page.folder === doc.folder && page.slug === doc.slug) {
+        found = true;
+        return Object.assign({}, page, doc);
+      }
+      return page;
+    });
+    if (!found) pages.push(doc);
+    var list = listFor(doc.folder);
+    if (!list) return;
+    var selector = 'button[data-edit-page="' + CSS.escape(doc.folder) + '"][data-slug="' + CSS.escape(doc.slug) + '"]';
+    var button = list.querySelector(selector);
+    if (button) {
+      var link = button.parentElement.querySelector('a');
+      if (link) link.textContent = doc.title;
+      var badge = button.parentElement.querySelector('.badge');
+      if (badge && doc.folder === 'writings') {
+        badge.className = doc.private ? 'badge private' : 'badge';
+        badge.textContent = doc.private ? 'Private' : 'Public';
+      }
+      return;
+    }
+    var li = document.createElement('li');
+    var link = document.createElement('a');
+    link.textContent = doc.title;
+    if (doc.folder === 'writings') link.href = '/blog/' + doc.slug + '/';
+    li.append(link);
+    if (doc.folder === 'writings') {
+      var when = document.createElement('span');
+      when.className = 'when';
+      when.textContent = doc.date || '';
+      var badge = document.createElement('span');
+      badge.className = doc.private ? 'badge private' : 'badge';
+      badge.textContent = doc.private ? 'Private' : 'Public';
+      li.append(when, badge);
+    }
+    var edit = document.createElement('button');
+    edit.type = 'button';
+    edit.className = 'textbtn';
+    edit.setAttribute('data-edit-page', doc.folder);
+    edit.setAttribute('data-slug', doc.slug);
+    edit.setAttribute('data-ext', doc.ext || 'md');
+    edit.textContent = 'Edit';
+    li.append(edit);
+    list.append(li);
+    var count = list.parentElement.querySelector('.count');
+    if (count) count.textContent = String(list.children.length);
+  }
+
+  async function savePage(event) {
     event.preventDefault();
     if (busy) return;
     var slug = slugEl.value.trim();
+    var folder = folderEl.value;
     if (!validSlug(slug)) {
       saveStatus.className = 'status err';
       saveStatus.textContent = 'Use lowercase letters, numbers, and single hyphens for the slug.';
@@ -345,16 +504,18 @@
     saveStatus.className = 'status';
     saveStatus.textContent = 'Saving…';
     try {
-      var res = await fetch('/api/void-admin/writing', {
+      var res = await fetch('/api/void-admin/page', {
         method: 'PUT',
         credentials: 'same-origin',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
+          folder: folder,
           slug: slug,
+          ext: currentExt,
           title: titleEl.value,
           date: dateEl.value.trim(),
           description: descriptionEl.value,
-          private: isPrivate,
+          private: folder === 'writings' ? isPrivate : false,
           body: bodyEl.value,
           extra: extra,
           create: !slugLocked,
@@ -366,10 +527,25 @@
         return;
       }
       var payload = await res.json();
+      var doc = {
+        folder: folder,
+        slug: slug,
+        ext: currentExt,
+        title: titleEl.value.trim(),
+        date: dateEl.value.trim(),
+        description: descriptionEl.value,
+        private: folder === 'writings' ? isPrivate : false,
+        body: bodyEl.value,
+        extra: extra,
+      };
+      rememberPage(doc);
       if (!slugLocked) {
         slugLocked = true;
         slugEl.readOnly = true;
-        headingEl.textContent = 'Edit writing';
+        folderEl.disabled = true;
+        editing = true;
+        headingEl.textContent = folder === 'writings' ? 'Edit writing' : 'Edit page';
+        setMode('page');
         showSlugHint();
       }
       saveStatus.className = 'status ok';
@@ -381,6 +557,13 @@
       busy = false;
       document.getElementById('save').disabled = false;
     }
+  }
+
+  function groupLabel(group) {
+    if (group === 'here') return 'here';
+    if (group === 'ou') return 'origin';
+    if (group === 'sq') return 'elsewhere';
+    return '';
   }
 
   function renderLab() {
@@ -401,28 +584,24 @@
       blurb.className = 'd';
       blurb.textContent = entry.blurb || entry.href;
       main.append(link, blurb);
+      var meta = document.createElement('span');
+      meta.className = 'meta';
+      meta.textContent = groupLabel(entry.group);
       var edit = document.createElement('button');
       edit.type = 'button';
       edit.className = 'textbtn';
-      edit.dataset.labEdit = String(index);
+      edit.setAttribute('data-lab-edit', String(index));
       edit.textContent = 'Edit';
       var remove = document.createElement('button');
       remove.type = 'button';
       remove.className = 'textbtn';
-      remove.dataset.labDel = String(index);
+      remove.setAttribute('data-lab-del', String(index));
       remove.textContent = 'Delete';
-      li.append(main, edit, remove);
+      li.append(main, meta, edit, remove);
       list.append(li);
     });
-  }
-
-  function resetLabForm() {
-    editingLab = null;
-    labTitle.value = '';
-    labHref.value = '';
-    labBlurb.value = '';
-    labSubmit.textContent = 'Add link';
-    labCancel.hidden = true;
+    var count = list.parentElement.querySelector('.count');
+    if (count) count.textContent = String(lab.length);
   }
 
   async function putLab(entries) {
@@ -439,19 +618,31 @@
         body: JSON.stringify({ entries: entries }),
       });
       if (!res.ok) {
-        labStatus.className = 'status err';
-        labStatus.textContent = await readError(res);
+        var errNode = document.getElementById(document.getElementById('view-compose').hidden ? 'lab-index-status' : 'lab-status');
+        errNode.className = 'status err';
+        errNode.textContent = await readError(res);
         return;
       }
       var payload = await res.json();
       lab = Array.isArray(payload.entries) ? payload.entries : entries;
       renderLab();
-      resetLabForm();
-      labStatus.className = 'status ok';
-      labStatus.replaceChildren(commitMessage(payload.commitUrl, payload.unchanged, 'Saved. '));
+      var message = commitMessage(payload.commitUrl, payload.unchanged, 'Saved. ');
+      if (document.getElementById('view-compose').hidden) {
+        var indexStatus = document.getElementById('lab-index-status');
+        indexStatus.className = 'status ok';
+        indexStatus.replaceChildren(message);
+      } else {
+        resetLinkFields();
+        editing = false;
+        headingEl.textContent = 'Add';
+        setMode('link');
+        labStatus.className = 'status ok';
+        labStatus.replaceChildren(message);
+      }
     } catch (error) {
-      labStatus.className = 'status err';
-      labStatus.textContent = 'The save did not reach the server.';
+      var failNode = document.getElementById(document.getElementById('view-compose').hidden ? 'lab-index-status' : 'lab-status');
+      failNode.className = 'status err';
+      failNode.textContent = 'The save did not reach the server.';
     } finally {
       busy = false;
       labSubmit.disabled = false;
@@ -463,6 +654,7 @@
     var title = labTitle.value.trim();
     var href = labHref.value.trim();
     var blurb = labBlurb.value.trim();
+    var group = labGroup.value;
     if (!title || !href) {
       labStatus.className = 'status err';
       labStatus.textContent = 'Add a title and a URL.';
@@ -470,13 +662,33 @@
     }
     var next = lab.slice();
     if (editingLab === null) {
-      next.push({ title: title, blurb: blurb, href: href, group: 'sq', swatch: 'sand', icon: 'plus' });
+      var created = { title: title, blurb: blurb, href: href };
+      if (group) created.group = group;
+      next.push(created);
     } else {
       var previous = Object.assign({}, lab[editingLab], { title: title, blurb: blurb, href: href });
       if (previous.blurb !== lab[editingLab].blurb) delete previous.blurbPlaceholder;
+      if (group) previous.group = group;
       next[editingLab] = previous;
     }
     putLab(next);
+  }
+
+  function openLink(index) {
+    var entry = lab[index];
+    if (!entry) return;
+    editing = true;
+    editingLab = index;
+    headingEl.textContent = 'Edit resource link';
+    labTitle.value = entry.title || '';
+    labHref.value = entry.href || '';
+    labBlurb.value = entry.blurb || '';
+    labGroup.value = entry.group || '';
+    labSubmit.textContent = 'Save link';
+    clearStatus(labStatus);
+    setMode('link');
+    showCompose();
+    labTitle.focus();
   }
 
   titleEl.addEventListener('input', function () {
@@ -488,16 +700,18 @@
     if (!slugLocked) slugTouched = true;
     showSlugHint();
   });
+  folderEl.addEventListener('change', syncFolderFields);
   bodyEl.addEventListener('input', updatePreview);
-  document.getElementById('editor-form').addEventListener('submit', saveWriting);
-  document.getElementById('new-writing').addEventListener('click', openNew);
-  document.getElementById('editor-close').addEventListener('click', function () {
-    editorEl.hidden = true;
-  });
+  document.getElementById('page-form').addEventListener('submit', savePage);
+  document.getElementById('add-open').addEventListener('click', openAdd);
+  document.getElementById('compose-close').addEventListener('click', showIndex);
+  document.getElementById('mode-link').addEventListener('click', function () { chooseMode('link'); });
+  document.getElementById('mode-page').addEventListener('click', function () { chooseMode('page'); });
   document.getElementById('vis-public').addEventListener('click', function () { setPrivate(false); });
   document.getElementById('vis-private').addEventListener('click', function () { setPrivate(true); });
   document.getElementById('show-write').addEventListener('click', function () { setPane('write'); });
   document.getElementById('show-preview').addEventListener('click', function () { setPane('preview'); });
+
   function closest(event, selector) {
     var node = event.target;
     if (node && !node.closest) node = node.parentElement;
@@ -519,30 +733,17 @@
     else if (fmt === 'quote') prefixLines('> ', /^>\s?/);
     else if (fmt === 'list') prefixLines('- ', /^[-*]\s+/);
   });
-  document.getElementById('writing-list').addEventListener('click', function (event) {
-    var button = closest(event, '[data-edit]');
+  document.getElementById('view-index').addEventListener('click', function (event) {
+    var button = closest(event, '[data-edit-page]');
     if (!button) return;
-    openEdit(button.getAttribute('data-edit'));
+    openPage(button.getAttribute('data-edit-page'), button.getAttribute('data-slug'), button.getAttribute('data-ext'));
   });
-  document.getElementById('lab-form').addEventListener('submit', saveLabEntry);
-  labCancel.addEventListener('click', function () {
-    resetLabForm();
-    clearStatus(labStatus);
-  });
+  document.getElementById('link-form').addEventListener('submit', saveLabEntry);
   document.getElementById('lab-list').addEventListener('click', function (event) {
     var edit = closest(event, '[data-lab-edit]');
     var remove = closest(event, '[data-lab-del]');
     if (edit) {
-      var index = Number(edit.getAttribute('data-lab-edit'));
-      var entry = lab[index];
-      if (!entry) return;
-      editingLab = index;
-      labTitle.value = entry.title || '';
-      labHref.value = entry.href || '';
-      labBlurb.value = entry.blurb || '';
-      labSubmit.textContent = 'Save link';
-      labCancel.hidden = false;
-      labTitle.focus();
+      openLink(Number(edit.getAttribute('data-lab-edit')));
       return;
     }
     if (!remove) return;
@@ -555,6 +756,12 @@
     putLab(lab.filter(function (_, i) { return i !== drop; }));
   });
 
-  if (location.hash === '#new') openNew();
-  else if (location.hash.indexOf('#edit=') === 0) openEdit(decodeURIComponent(location.hash.slice(6)));
+  if (location.hash === '#new' || location.hash === '#add') openAdd();
+  else if (location.hash === '#add=link') {
+    openAdd();
+    chooseMode('link');
+  } else if (location.hash === '#add=page') {
+    openAdd();
+    chooseMode('page');
+  }
 })();

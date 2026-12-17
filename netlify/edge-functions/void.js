@@ -1,8 +1,7 @@
 import { authed, notFound, safeEqual, sign } from '../edge-shared/void-auth.js';
+import { PRIVATE_NOTE_FOLDERS } from '../edge-shared/admin-files.js';
 
 const pages = /* BEGIN_PAGES */ {} /* END_PAGES */;
-
-const SHELVES = ['theoretical-physics', 'quantum-computing', 'handbooks'];
 
 function html(body) {
   return new Response(body, {
@@ -16,7 +15,7 @@ function html(body) {
 }
 
 function isPrivatePath(pathname) {
-  return SHELVES.some((shelf) => pathname === `/notes/${shelf}` || pathname.startsWith(`/notes/${shelf}/`));
+  return PRIVATE_NOTE_FOLDERS.some((shelf) => pathname === `/notes/${shelf}` || pathname.startsWith(`/notes/${shelf}/`));
 }
 
 export default async (request, context) => {
