@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { headingTexts, renderSealedIndex } from './sealed-desk.mjs';
+import { readFile } from 'node:fs/promises';
+import { authed, sign, VOID_SESSION_MS, VOID_SESSION_SECONDS } from '../netlify/edge-shared/void-auth.js';
+import { headingTexts, renderReadPage, renderSealedIndex } from './sealed-desk.mjs';
 
 test('sealed index keeps one heading each and parks forms off the list', async () => {
   const html = await renderSealedIndex({
@@ -59,5 +61,64 @@ test('sealed index keeps one heading each and parks forms off the list', async (
   const counts = new Map();
   for (const text of headings) counts.set(text, (counts.get(text) || 0) + 1);
   for (const [text, count] of counts) assert.equal(count, 1, text);
-  assert.deepEqual(headings, ['Sealed shelves', 'Writings', 'Physics Private', 'Resource links']);
+  assert.deepEqual(headings, ['Sealed shelves', 'Writings', 'Physics', 'Resource links']);
+  assert.match(html, /data-folder="writings"/);
+  assert.match(html, /data-folder="theoretical-physics"/);
+  assert.match(html, /data-folder-private="true"/);
+  assert.match(html, /class="badge private">Private</);
+  assert.match(html, /class="badge">Public</);
+  assert.doesNotMatch(html, /class="panes"/);
+  assert.doesNotMatch(html, /href="\/"/);
+  assert.doesNotMatch(html, /href="\/notes\/"/);
+});
+
+test('a page opens in read view and edit stays on the same document', () => {
+  const html = renderReadPage({
+    title: 'Definitions',
+    folder: 'theoretical-physics',
+    folderLabel: 'Physics',
+    slug: 'definitions',
+    ext: 'md',
+    href: '/notes/theoretical-physics/definitions/',
+    private: true,
+    body: 'A closed universe.\n',
+    html: '<p>A closed universe.</p>',
+  });
+  assert.match(html, /href="\/api\/void"/);
+  assert.match(html, /id="show-edit"/);
+  assert.match(html, /id="back-read"/);
+  assert.match(html, /id="vis-public"/);
+  assert.match(html, /id="vis-private"/);
+  assert.doesNotMatch(html, /class="panes"/);
+  assert.doesNotMatch(html, /href="\/"/);
+  assert.doesNotMatch(html, /href="\/notes\/"/);
+  const headings = headingTexts(html);
+  assert.equal(headings.filter((text) => text === 'Definitions').length, 1);
+});
+
+test('the unlock lasts 60 minutes and back steps stay inside the shelves', async () => {
+  assert.equal(VOID_SESSION_SECONDS, 3600);
+  assert.equal(VOID_SESSION_MS, 3_600_000);
+  const secret = 'test-secret';
+  const exp = String(Date.now() + VOID_SESSION_MS);
+  assert.equal(await authed(`${exp}.${await sign(exp, secret)}`, secret), true);
+  const stale = String(Date.now() - 1000);
+  assert.equal(await authed(`${stale}.${await sign(stale, secret)}`, secret), false);
+  const future = String(Date.now() + 14 * 24 * 60 * 60 * 1000);
+  assert.equal(await authed(`${future}.${await sign(future, secret)}`, secret), true);
+  const src = await readFile(new URL('../netlify/edge-functions/void.js', import.meta.url), 'utf8');
+  assert.match(src, /VOID_SESSION_SECONDS/);
+  assert.match(src, /VOID_SESSION_MS/);
+  assert.match(src, /sameSite:\s*'Lax'/);
+  assert.match(src, /httpOnly:\s*true/);
+  assert.match(src, /path:\s*'\/'/);
+  assert.match(src, /secure:\s*url\.protocol === 'https:'/);
+  assert.match(src, /location:\s*'\/api\/void'/);
+  assert.doesNotMatch(src, /14 \* 24/);
+  const client = await readFile(new URL('./sealed-desk-client.js', import.meta.url), 'utf8');
+  assert.match(client, /pushState/);
+  assert.match(client, /popstate/);
+  assert.match(client, /\/api\/void/);
+  assert.doesNotMatch(client, /location\.href\s*=\s*'\/'/);
+  assert.doesNotMatch(client, /href="\/"/);
 });

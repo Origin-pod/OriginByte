@@ -4,50 +4,14 @@
   var dataNode = document.getElementById('desk-data');
   if (!dataNode) return;
   var data = JSON.parse(dataNode.textContent || '{}');
-  var pages = Array.isArray(data.pages) ? data.pages : [];
-  var lab = Array.isArray(data.lab) ? data.lab : [];
-  var slugLocked = false;
-  var slugTouched = false;
-  var isPrivate = false;
-  var extra = [];
-  var currentExt = 'md';
-  var editing = false;
-  var editingLab = null;
-  var busy = false;
+  if (data.mode === 'read') bootRead(data.page || {});
+  else bootIndex(data);
 
-  var titleEl = document.getElementById('title');
-  var slugEl = document.getElementById('slug');
-  var dateEl = document.getElementById('date');
-  var descriptionEl = document.getElementById('description');
-  var bodyEl = document.getElementById('body');
-  var folderEl = document.getElementById('folder');
-  var headingEl = document.getElementById('compose-heading');
-  var slugHint = document.getElementById('slug-file');
-  var saveStatus = document.getElementById('save-status');
-  var labStatus = document.getElementById('lab-status');
-  var labTitle = document.getElementById('lab-title');
-  var labHref = document.getElementById('lab-href');
-  var labBlurb = document.getElementById('lab-blurb');
-  var labGroup = document.getElementById('lab-group');
-  var labSubmit = document.getElementById('lab-submit');
-
-  function today() {
-    var d = new Date();
-    var month = String(d.getMonth() + 1).padStart(2, '0');
-    var day = String(d.getDate()).padStart(2, '0');
-    return d.getFullYear() + '-' + month + '-' + day;
-  }
-
-  function slugify(value) {
-    return String(value || '')
-      .toLowerCase()
-      .normalize('NFKD')
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '');
-  }
-
-  function validSlug(value) {
-    return /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value);
+  function closest(event, selector) {
+    var node = event.target;
+    if (node && !node.closest) node = node.parentElement;
+    if (!node || !node.closest) return null;
+    return node.closest(selector);
   }
 
   function escapeHtml(value) {
@@ -168,191 +132,31 @@
     return html.join('');
   }
 
-  function updatePreview() {
-    var title = titleEl.value.trim();
-    var heading = title ? '<h1>' + escapeHtml(title) + '</h1>' : '';
-    document.getElementById('preview').innerHTML = heading + renderMarkdown(withoutDuplicateTitle(title, bodyEl.value));
+  function grow(el) {
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = Math.max(el.scrollHeight, 280) + 'px';
   }
 
-  function filePath(folder, slug, ext) {
-    if (!slug) return '';
-    if (folder === 'writings') return 'src/content/blog/' + slug + '.md';
-    return 'src/content/docs/notes/' + folder + '/' + slug + '.' + (ext || 'md');
+  function bindToolbar(root, bodyEl, onChange) {
+    if (!root || !bodyEl) return;
+    root.addEventListener('click', function (event) {
+      var button = closest(event, '[data-fmt]');
+      if (!button) return;
+      var fmt = button.getAttribute('data-fmt');
+      if (fmt === 'bold') wrap(bodyEl, '**', '**');
+      else if (fmt === 'italic') wrap(bodyEl, '*', '*');
+      else if (fmt === 'h2') prefixLines(bodyEl, '## ', /^#{1,6}\s+/);
+      else if (fmt === 'h3') prefixLines(bodyEl, '### ', /^#{1,6}\s+/);
+      else if (fmt === 'link') insertLink(bodyEl);
+      else if (fmt === 'code') wrap(bodyEl, '`', '`');
+      else if (fmt === 'quote') prefixLines(bodyEl, '> ', /^>\s?/);
+      else if (fmt === 'list') prefixLines(bodyEl, '- ', /^[-*]\s+/);
+      if (onChange) onChange();
+    });
   }
 
-  function showSlugHint() {
-    var slug = slugEl.value.trim();
-    var folder = folderEl.value;
-    if (!slug) {
-      slugHint.textContent = slugLocked ? '' : 'The slug is filled in from the title until you edit it.';
-      return;
-    }
-    if (!validSlug(slug)) {
-      slugHint.textContent = 'Use lowercase letters, numbers, and single hyphens.';
-      return;
-    }
-    slugHint.textContent = filePath(folder, slug, currentExt);
-  }
-
-  function syncFolderFields() {
-    var writings = folderEl.value === 'writings';
-    document.getElementById('date-wrap').hidden = !writings;
-    document.getElementById('vis-wrap').hidden = !writings;
-    showSlugHint();
-  }
-
-  function setPrivate(value) {
-    isPrivate = value === true;
-    document.getElementById('vis-public').setAttribute('aria-pressed', isPrivate ? 'false' : 'true');
-    document.getElementById('vis-private').setAttribute('aria-pressed', isPrivate ? 'true' : 'false');
-  }
-
-  function setPane(mode) {
-    document.getElementById('panes').setAttribute('data-show', mode);
-    document.getElementById('show-write').setAttribute('aria-pressed', mode === 'write' ? 'true' : 'false');
-    document.getElementById('show-preview').setAttribute('aria-pressed', mode === 'preview' ? 'true' : 'false');
-  }
-
-  function clearStatus(node) {
-    node.className = 'status';
-    node.textContent = '';
-  }
-
-  function showIndex() {
-    document.getElementById('view-index').hidden = false;
-    document.getElementById('view-compose').hidden = true;
-    document.getElementById('add-open').hidden = false;
-  }
-
-  function showCompose() {
-    document.getElementById('view-index').hidden = true;
-    document.getElementById('view-compose').hidden = false;
-    document.getElementById('add-open').hidden = true;
-    window.scrollTo(0, 0);
-  }
-
-  function setMode(mode) {
-    document.getElementById('mode-choice').hidden = editing;
-    document.getElementById('mode-hint').hidden = editing || mode != null;
-    document.getElementById('mode-link').setAttribute('aria-pressed', mode === 'link' ? 'true' : 'false');
-    document.getElementById('mode-page').setAttribute('aria-pressed', mode === 'page' ? 'true' : 'false');
-    document.getElementById('link-form').hidden = mode !== 'link';
-    document.getElementById('page-form').hidden = mode !== 'page';
-  }
-
-  function resetPageFields() {
-    titleEl.value = '';
-    slugEl.value = '';
-    slugEl.readOnly = false;
-    dateEl.value = today();
-    descriptionEl.value = '';
-    bodyEl.value = '';
-    extra = [];
-    currentExt = 'md';
-    setPrivate(false);
-    setPane('write');
-    clearStatus(saveStatus);
-    updatePreview();
-  }
-
-  function resetLinkFields() {
-    editingLab = null;
-    labTitle.value = '';
-    labHref.value = '';
-    labBlurb.value = '';
-    labGroup.value = '';
-    labSubmit.textContent = 'Save link';
-    clearStatus(labStatus);
-  }
-
-  function openAdd() {
-    editing = false;
-    slugLocked = false;
-    slugTouched = false;
-    folderEl.disabled = false;
-    folderEl.value = 'writings';
-    headingEl.textContent = 'Add';
-    resetPageFields();
-    resetLinkFields();
-    syncFolderFields();
-    setMode(null);
-    showCompose();
-    document.getElementById('mode-link').focus();
-  }
-
-  function chooseMode(mode) {
-    if (editing) return;
-    headingEl.textContent = 'Add';
-    setMode(mode);
-    if (mode === 'page') {
-      syncFolderFields();
-      folderEl.focus();
-    } else {
-      labSubmit.textContent = editingLab === null ? 'Save link' : 'Save link';
-      labTitle.focus();
-    }
-  }
-
-  function applyPage(doc) {
-    editing = true;
-    slugLocked = true;
-    slugTouched = true;
-    extra = Array.isArray(doc.extra) ? doc.extra : [];
-    currentExt = doc.ext === 'mdx' ? 'mdx' : 'md';
-    folderEl.value = doc.folder || 'writings';
-    folderEl.disabled = true;
-    headingEl.textContent = folderEl.value === 'writings' ? 'Edit writing' : 'Edit page';
-    titleEl.value = doc.title || '';
-    slugEl.value = doc.slug || '';
-    slugEl.readOnly = true;
-    dateEl.value = doc.date || today();
-    descriptionEl.value = doc.description || '';
-    bodyEl.value = doc.body || '';
-    setPrivate(doc.private === true);
-    setPane('write');
-    clearStatus(saveStatus);
-    syncFolderFields();
-    updatePreview();
-    setMode('page');
-    showCompose();
-    bodyEl.focus();
-  }
-
-  function findPage(folder, slug) {
-    for (var i = 0; i < pages.length; i++) {
-      if (pages[i].folder === folder && pages[i].slug === slug) return pages[i];
-    }
-    return null;
-  }
-
-  async function openPage(folder, slug, ext) {
-    var local = findPage(folder, slug);
-    if (local) applyPage(local);
-    else {
-      editing = true;
-      slugLocked = true;
-      folderEl.value = folder;
-      folderEl.disabled = true;
-      slugEl.value = slug;
-      slugEl.readOnly = true;
-      currentExt = ext === 'mdx' ? 'mdx' : 'md';
-      headingEl.textContent = folder === 'writings' ? 'Edit writing' : 'Edit page';
-      setMode('page');
-      showCompose();
-    }
-    var fresh = null;
-    try {
-      var query = 'folder=' + encodeURIComponent(folder) + '&slug=' + encodeURIComponent(slug) + '&ext=' + encodeURIComponent(ext || (local && local.ext) || 'md');
-      var res = await fetch('/api/void-admin/page?' + query, { credentials: 'same-origin' });
-      var type = res.headers.get('content-type') || '';
-      if (res.ok && type.indexOf('json') !== -1) fresh = await res.json();
-    } catch (error) {
-      fresh = null;
-    }
-    if (fresh && fresh.slug) applyPage(fresh);
-  }
-
-  function wrap(before, after) {
+  function wrap(bodyEl, before, after) {
     var start = bodyEl.selectionStart;
     var end = bodyEl.selectionEnd;
     var selected = bodyEl.value.slice(start, end) || 'text';
@@ -360,10 +164,9 @@
     var inner = start + before.length;
     bodyEl.setSelectionRange(inner, inner + selected.length);
     bodyEl.focus();
-    updatePreview();
   }
 
-  function insertLink() {
+  function insertLink(bodyEl) {
     var start = bodyEl.selectionStart;
     var end = bodyEl.selectionEnd;
     var selected = bodyEl.value.slice(start, end) || 'link text';
@@ -371,21 +174,9 @@
     var urlStart = start + selected.length + 3;
     bodyEl.setSelectionRange(urlStart, urlStart + 8);
     bodyEl.focus();
-    updatePreview();
   }
 
-  function insertFence() {
-    var start = bodyEl.selectionStart;
-    var end = bodyEl.selectionEnd;
-    var selected = bodyEl.value.slice(start, end) || 'code';
-    bodyEl.setRangeText('```\n' + selected + '\n```', start, end, 'end');
-    var inner = start + 4;
-    bodyEl.setSelectionRange(inner, inner + selected.length);
-    bodyEl.focus();
-    updatePreview();
-  }
-
-  function prefixLines(prefix, strip) {
+  function prefixLines(bodyEl, prefix, strip) {
     var value = bodyEl.value;
     var start = bodyEl.selectionStart;
     var end = bodyEl.selectionEnd;
@@ -398,33 +189,19 @@
     }).join('\n');
     bodyEl.setRangeText(next, lineStart, lineEnd, 'end');
     bodyEl.focus();
-    updatePreview();
   }
 
-  function safeCommitUrl(url) {
-    if (typeof url !== 'string') return '';
-    if (!/^https:\/\/github\.com\/Origin-pod\/OriginByte\/commit\/[0-9a-f]{7,40}$/.test(url)) return '';
-    return url;
+  function today() {
+    var d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   }
 
-  function commitMessage(url, unchanged, lead) {
-    var frag = document.createDocumentFragment();
-    if (unchanged) {
-      frag.append('Nothing changed in the file.');
-      return frag;
-    }
-    frag.append(lead || 'Saved. ');
-    var href = safeCommitUrl(url);
-    if (href) {
-      var link = document.createElement('a');
-      link.href = href;
-      link.rel = 'noreferrer';
-      link.textContent = 'View the commit';
-      frag.append(link);
-      frag.append('. ');
-    }
-    frag.append('Netlify will redeploy automatically in about a minute.');
-    return frag;
+  function slugify(value) {
+    return String(value || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  }
+
+  function validSlug(value) {
+    return /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value);
   }
 
   async function readError(res) {
@@ -434,334 +211,566 @@
     return payload.error || 'Save failed.';
   }
 
-  function listFor(folder) {
-    return document.querySelector('[data-folder-list="' + CSS.escape(folder) + '"]');
-  }
+  function bootRead(page) {
+    var titleEl = document.getElementById('title');
+    var bodyEl = document.getElementById('body');
+    var readEl = document.getElementById('read-view');
+    var editEl = document.getElementById('edit-view');
+    var pill = document.getElementById('vis-pill');
+    var editBtn = document.getElementById('show-edit');
+    var saveBtn = document.getElementById('save');
+    var backRead = document.getElementById('back-read');
+    var backShelves = document.getElementById('back-shelves');
+    var status = document.getElementById('save-status');
+    var dateEl = document.getElementById('read-date');
+    var isPrivate = page.private === true;
+    var busy = false;
+    var extra = Array.isArray(page.extra) ? page.extra : [];
+    bodyEl.value = page.body || '';
+    grow(bodyEl);
 
-  function rememberPage(doc) {
-    var found = false;
-    pages = pages.map(function (page) {
-      if (page.folder === doc.folder && page.slug === doc.slug) {
-        found = true;
-        return Object.assign({}, page, doc);
+    function paintPill() {
+      pill.textContent = isPrivate ? 'Private' : 'Public';
+      pill.className = isPrivate ? 'pill private' : 'pill';
+      document.getElementById('vis-public').setAttribute('aria-pressed', isPrivate ? 'false' : 'true');
+      document.getElementById('vis-private').setAttribute('aria-pressed', isPrivate ? 'true' : 'false');
+    }
+
+    function show(mode, fromPop) {
+      var editing = mode === 'edit';
+      readEl.hidden = editing;
+      editEl.hidden = !editing;
+      editBtn.hidden = editing;
+      saveBtn.hidden = !editing;
+      backRead.hidden = !editing;
+      backShelves.hidden = editing;
+      if (editing) {
+        grow(bodyEl);
+        if (!fromPop) titleEl.focus();
+      } else if (titleEl.value !== (page.title || '') || bodyEl.value !== (page.body || '')) {
+        var heading = titleEl.value.trim();
+        readEl.innerHTML = (heading ? '<h1>' + escapeHtml(heading) + '</h1>' : '') + renderMarkdown(withoutDuplicateTitle(heading, bodyEl.value));
       }
-      return page;
+      if (fromPop) return;
+      var state = history.state && history.state.view;
+      if (editing && state !== 'edit') history.pushState({ view: 'edit' }, '', location.pathname);
+      if (!editing && state === 'edit') history.back();
+    }
+
+    paintPill();
+    document.getElementById('vis-public').addEventListener('click', function () { isPrivate = false; paintPill(); });
+    document.getElementById('vis-private').addEventListener('click', function () { isPrivate = true; paintPill(); });
+    editBtn.addEventListener('click', function () { show('edit'); });
+    backRead.addEventListener('click', function () {
+      if (history.state && history.state.view === 'edit') history.back();
+      else show('read', true);
     });
-    if (!found) pages.push(doc);
-    var list = listFor(doc.folder);
-    if (!list) return;
-    var selector = 'button[data-edit-page="' + CSS.escape(doc.folder) + '"][data-slug="' + CSS.escape(doc.slug) + '"]';
-    var button = list.querySelector(selector);
-    if (button) {
-      var link = button.parentElement.querySelector('a');
-      if (link) link.textContent = doc.title;
-      var badge = button.parentElement.querySelector('.badge');
-      if (badge && doc.folder === 'writings') {
-        badge.className = doc.private ? 'badge private' : 'badge';
-        badge.textContent = doc.private ? 'Private' : 'Public';
+    bodyEl.addEventListener('input', function () { grow(bodyEl); });
+    titleEl.addEventListener('input', grow.bind(null, bodyEl));
+    bindToolbar(document.getElementById('toolbar'), bodyEl, function () { grow(bodyEl); });
+    window.addEventListener('popstate', function (event) {
+      show(event.state && event.state.view === 'edit' ? 'edit' : 'read', true);
+    });
+
+    editEl.addEventListener('submit', async function (event) {
+      event.preventDefault();
+      if (busy) return;
+      busy = true;
+      saveBtn.disabled = true;
+      status.className = 'status';
+      status.textContent = 'Saving…';
+      try {
+        var res = await fetch('/api/void-admin/page', {
+          method: 'PUT',
+          credentials: 'same-origin',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            folder: page.folder,
+            slug: page.slug,
+            ext: page.ext || 'md',
+            title: titleEl.value,
+            date: dateEl ? dateEl.value.trim() : (page.date || ''),
+            description: page.description || '',
+            private: isPrivate,
+            body: bodyEl.value,
+            extra: extra,
+            create: false,
+          }),
+        });
+        if (!res.ok) {
+          status.className = 'status err';
+          status.textContent = await readError(res);
+          return;
+        }
+        var payload = await res.json();
+        markSaved(status, payload, function () {
+          if (history.state && history.state.view === 'edit') history.back();
+          else show('read', true);
+        });
+      } catch (error) {
+        status.className = 'status err';
+        status.textContent = 'The save did not reach the server.';
+      } finally {
+        busy = false;
+        saveBtn.disabled = false;
       }
-      return;
+    });
+
+    if (location.hash === '#edit') {
+      history.replaceState({ view: 'read' }, '', location.pathname);
+      history.pushState({ view: 'edit' }, '', location.pathname);
+      show('edit', true);
+    } else {
+      history.replaceState({ view: 'read' }, '', location.pathname);
     }
-    var li = document.createElement('li');
-    var link = document.createElement('a');
-    link.textContent = doc.title;
-    if (doc.folder === 'writings') link.href = '/blog/' + doc.slug + '/';
-    li.append(link);
-    if (doc.folder === 'writings') {
-      var when = document.createElement('span');
-      when.className = 'when';
-      when.textContent = doc.date || '';
-      var badge = document.createElement('span');
-      badge.className = doc.private ? 'badge private' : 'badge';
-      badge.textContent = doc.private ? 'Private' : 'Public';
-      li.append(when, badge);
-    }
-    var edit = document.createElement('button');
-    edit.type = 'button';
-    edit.className = 'textbtn';
-    edit.setAttribute('data-edit-page', doc.folder);
-    edit.setAttribute('data-slug', doc.slug);
-    edit.setAttribute('data-ext', doc.ext || 'md');
-    edit.textContent = 'Edit';
-    li.append(edit);
-    list.append(li);
-    var count = list.parentElement.querySelector('.count');
-    if (count) count.textContent = String(list.children.length);
   }
 
-  async function savePage(event) {
-    event.preventDefault();
-    if (busy) return;
-    var slug = slugEl.value.trim();
-    var folder = folderEl.value;
-    if (!validSlug(slug)) {
-      saveStatus.className = 'status err';
-      saveStatus.textContent = 'Use lowercase letters, numbers, and single hyphens for the slug.';
+  function markSaved(node, payload, onRead) {
+    node.className = 'status ok';
+    node.replaceChildren();
+    if (payload && payload.unchanged) {
+      node.append('Nothing changed.');
       return;
     }
-    busy = true;
-    document.getElementById('save').disabled = true;
-    saveStatus.className = 'status';
-    saveStatus.textContent = 'Saving…';
-    try {
-      var res = await fetch('/api/void-admin/page', {
-        method: 'PUT',
-        credentials: 'same-origin',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          folder: folder,
-          slug: slug,
-          ext: currentExt,
-          title: titleEl.value,
-          date: dateEl.value.trim(),
-          description: descriptionEl.value,
-          private: folder === 'writings' ? isPrivate : false,
-          body: bodyEl.value,
-          extra: extra,
-          create: !slugLocked,
-        }),
-      });
-      if (!res.ok) {
-        saveStatus.className = 'status err';
-        saveStatus.textContent = await readError(res);
+    node.append('Saved · deploying in ~1m');
+    if (onRead) {
+      node.append(' · ');
+      var read = document.createElement('button');
+      read.type = 'button';
+      read.className = 'textbtn';
+      read.textContent = 'Back to Read';
+      read.addEventListener('click', onRead);
+      node.append(read);
+    }
+    node.append(' · ');
+    var shelves = document.createElement('a');
+    shelves.href = '/api/void';
+    shelves.textContent = 'Back to Shelves';
+    node.append(shelves);
+  }
+
+  function bootIndex(desk) {
+    var folders = Array.isArray(desk.folders) ? desk.folders : [];
+    var lab = Array.isArray(desk.lab) ? desk.lab : [];
+    var folderEl = document.getElementById('folder');
+    var titleEl = document.getElementById('title');
+    var slugEl = document.getElementById('slug');
+    var dateEl = document.getElementById('date');
+    var descriptionEl = document.getElementById('description');
+    var bodyEl = document.getElementById('body');
+    var slugHint = document.getElementById('slug-file');
+    var saveStatus = document.getElementById('save-status');
+    var labStatus = document.getElementById('lab-status');
+    var pageRead = document.getElementById('page-read');
+    var slugLocked = false;
+    var slugTouched = false;
+    var isPrivate = false;
+    var extra = [];
+    var editingLab = null;
+    var busy = false;
+    var applying = false;
+
+    function folderPrivate(id) {
+      var option = folderEl.querySelector('option[value="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]');
+      if (option) return option.getAttribute('data-private') === 'true';
+      for (var i = 0; i < folders.length; i++) {
+        if (folders[i].id === id) return folders[i].private === true;
+      }
+      return false;
+    }
+
+    function paintPill() {
+      var pill = document.getElementById('page-pill');
+      pill.textContent = isPrivate ? 'Private' : 'Public';
+      pill.className = isPrivate ? 'pill private' : 'pill';
+      document.getElementById('vis-public').setAttribute('aria-pressed', isPrivate ? 'false' : 'true');
+      document.getElementById('vis-private').setAttribute('aria-pressed', isPrivate ? 'true' : 'false');
+    }
+
+    function setPrivate(value) {
+      isPrivate = value === true;
+      paintPill();
+    }
+
+    function showSlugHint() {
+      var folder = folderEl.value;
+      var slug = slugEl.value.trim();
+      if (!slug) {
+        slugHint.textContent = '';
         return;
       }
-      var payload = await res.json();
-      var doc = {
-        folder: folder,
-        slug: slug,
-        ext: currentExt,
-        title: titleEl.value.trim(),
-        date: dateEl.value.trim(),
-        description: descriptionEl.value,
-        private: folder === 'writings' ? isPrivate : false,
-        body: bodyEl.value,
-        extra: extra,
-      };
-      rememberPage(doc);
-      if (!slugLocked) {
+      if (!validSlug(slug)) {
+        slugHint.textContent = 'Use lowercase letters, numbers, and single hyphens.';
+        return;
+      }
+      slugHint.textContent = folder === 'writings'
+        ? 'src/content/blog/' + slug + '.md'
+        : 'src/content/docs/notes/' + folder + '/' + slug + '.md';
+    }
+
+    function syncFolder() {
+      var writings = folderEl.value === 'writings';
+      document.getElementById('date-wrap').hidden = !writings;
+      document.getElementById('slug-wrap').hidden = slugLocked;
+      if (!slugLocked) setPrivate(folderPrivate(folderEl.value));
+      showSlugHint();
+    }
+
+    function renderPreview() {
+      var heading = titleEl.value.trim();
+      pageRead.innerHTML = (heading ? '<h1>' + escapeHtml(heading) + '</h1>' : '') + renderMarkdown(withoutDuplicateTitle(heading, bodyEl.value));
+    }
+
+    function setDocMode(mode) {
+      var editing = mode !== 'read';
+      pageRead.hidden = editing;
+      bodyEl.hidden = !editing;
+      document.getElementById('toolbar').hidden = !editing;
+      document.getElementById('show-read').setAttribute('aria-pressed', editing ? 'false' : 'true');
+      document.getElementById('show-edit').setAttribute('aria-pressed', editing ? 'true' : 'false');
+      if (!editing) renderPreview();
+      else grow(bodyEl);
+    }
+
+    function apply(state) {
+      applying = true;
+      var view = state && state.view ? state.view : 'index';
+      document.getElementById('view-index').hidden = view !== 'index';
+      document.getElementById('view-compose').hidden = view === 'index';
+      document.getElementById('add-open').hidden = view !== 'index';
+      document.getElementById('compose-choose').hidden = view !== 'choose';
+      document.getElementById('link-form').hidden = view !== 'link';
+      document.getElementById('page-form').hidden = view !== 'page';
+      if (view === 'page') {
+        setDocMode(state.doc === 'read' ? 'read' : 'edit');
+        grow(bodyEl);
+      }
+      applying = false;
+      window.scrollTo(0, 0);
+    }
+
+    function push(state) {
+      var depth = ((history.state && history.state.depth) || 0) + 1;
+      var next = Object.assign({ depth: depth }, state);
+      history.pushState(next, '', location.pathname);
+      apply(next);
+    }
+
+    function goBack() {
+      if (history.state && history.state.depth) history.back();
+      else apply({ view: 'index', depth: 0 });
+    }
+
+    function openAdd() {
+      slugLocked = false;
+      slugTouched = false;
+      editingLab = null;
+      extra = [];
+      folderEl.disabled = false;
+      folderEl.value = 'writings';
+      titleEl.value = '';
+      slugEl.value = '';
+      slugEl.readOnly = false;
+      dateEl.value = today();
+      descriptionEl.value = '';
+      bodyEl.value = '';
+      saveStatus.textContent = '';
+      saveStatus.className = 'status';
+      syncFolder();
+      setDocMode('edit');
+      push({ view: 'choose' });
+    }
+
+    titleEl.addEventListener('input', function () {
+      if (!slugLocked && !slugTouched) slugEl.value = slugify(titleEl.value);
+      showSlugHint();
+      if (!pageRead.hidden) renderPreview();
+    });
+    slugEl.addEventListener('input', function () {
+      if (!slugLocked) slugTouched = true;
+      showSlugHint();
+    });
+    folderEl.addEventListener('change', syncFolder);
+    bodyEl.addEventListener('input', function () { grow(bodyEl); });
+    document.getElementById('vis-public').addEventListener('click', function () { setPrivate(false); });
+    document.getElementById('vis-private').addEventListener('click', function () { setPrivate(true); });
+    document.getElementById('show-read').addEventListener('click', function () {
+      setDocMode('read');
+      var state = history.state || {};
+      if (state.view === 'page' && state.doc !== 'read') {
+        history.pushState(Object.assign({}, state, { doc: 'read', depth: (state.depth || 0) + 1 }), '', location.pathname);
+      }
+    });
+    document.getElementById('show-edit').addEventListener('click', function () {
+      setDocMode('edit');
+      var state = history.state || {};
+      if (state.view === 'page' && state.doc === 'read') history.back();
+    });
+    document.getElementById('add-open').addEventListener('click', openAdd);
+    document.getElementById('compose-back').addEventListener('click', goBack);
+    document.getElementById('page-back').addEventListener('click', goBack);
+    document.getElementById('link-back').addEventListener('click', goBack);
+    document.getElementById('mode-link').addEventListener('click', function () { push({ view: 'link' }); });
+    document.getElementById('mode-page').addEventListener('click', function () {
+      syncFolder();
+      setDocMode('edit');
+      push({ view: 'page', doc: 'edit' });
+      titleEl.focus();
+    });
+    bindToolbar(document.getElementById('toolbar'), bodyEl, function () { grow(bodyEl); });
+
+    document.getElementById('page-form').addEventListener('submit', async function (event) {
+      event.preventDefault();
+      if (busy) return;
+      var slug = slugEl.value.trim();
+      if (!validSlug(slug)) {
+        saveStatus.className = 'status err';
+        saveStatus.textContent = 'Use lowercase letters, numbers, and single hyphens for the slug.';
+        return;
+      }
+      busy = true;
+      document.getElementById('save').disabled = true;
+      saveStatus.className = 'status';
+      saveStatus.textContent = 'Saving…';
+      try {
+        var res = await fetch('/api/void-admin/page', {
+          method: 'PUT',
+          credentials: 'same-origin',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            folder: folderEl.value,
+            slug: slug,
+            ext: 'md',
+            title: titleEl.value,
+            date: dateEl.value.trim(),
+            description: descriptionEl.value,
+            private: isPrivate,
+            body: bodyEl.value,
+            extra: extra,
+            create: !slugLocked,
+          }),
+        });
+        if (!res.ok) {
+          saveStatus.className = 'status err';
+          saveStatus.textContent = await readError(res);
+          return;
+        }
+        var payload = await res.json();
         slugLocked = true;
         slugEl.readOnly = true;
         folderEl.disabled = true;
-        editing = true;
-        headingEl.textContent = folder === 'writings' ? 'Edit writing' : 'Edit page';
-        setMode('page');
-        showSlugHint();
+        syncFolder();
+        markSaved(saveStatus, payload, function () { setDocMode('read'); });
+        var shelvesLink = saveStatus.querySelector('a[href="/api/void"]');
+        if (shelvesLink) {
+          shelvesLink.addEventListener('click', function (click) {
+            click.preventDefault();
+            var depth = (history.state && history.state.depth) || 0;
+            if (depth > 0) history.go(-depth);
+            else apply({ view: 'index', depth: 0 });
+          });
+        }
+      } catch (error) {
+        saveStatus.className = 'status err';
+        saveStatus.textContent = 'The save did not reach the server.';
+      } finally {
+        busy = false;
+        document.getElementById('save').disabled = false;
       }
-      saveStatus.className = 'status ok';
-      saveStatus.replaceChildren(commitMessage(payload.commitUrl, payload.unchanged, 'Saved. '));
-    } catch (error) {
-      saveStatus.className = 'status err';
-      saveStatus.textContent = 'The save did not reach the server.';
-    } finally {
-      busy = false;
-      document.getElementById('save').disabled = false;
-    }
-  }
-
-  function groupLabel(group) {
-    if (group === 'here') return 'here';
-    if (group === 'ou') return 'origin';
-    if (group === 'sq') return 'elsewhere';
-    return '';
-  }
-
-  function renderLab() {
-    var list = document.getElementById('lab-list');
-    list.replaceChildren();
-    lab.forEach(function (entry, index) {
-      var li = document.createElement('li');
-      var main = document.createElement('div');
-      main.className = 'lab-main';
-      var link = document.createElement('a');
-      link.href = entry.href;
-      link.textContent = entry.title;
-      if (/^https?:/i.test(entry.href)) {
-        link.target = '_blank';
-        link.rel = 'noreferrer';
-      }
-      var blurb = document.createElement('span');
-      blurb.className = 'd';
-      blurb.textContent = entry.blurb || entry.href;
-      main.append(link, blurb);
-      var meta = document.createElement('span');
-      meta.className = 'meta';
-      meta.textContent = groupLabel(entry.group);
-      var edit = document.createElement('button');
-      edit.type = 'button';
-      edit.className = 'textbtn';
-      edit.setAttribute('data-lab-edit', String(index));
-      edit.textContent = 'Edit';
-      var remove = document.createElement('button');
-      remove.type = 'button';
-      remove.className = 'textbtn';
-      remove.setAttribute('data-lab-del', String(index));
-      remove.textContent = 'Delete';
-      li.append(main, meta, edit, remove);
-      list.append(li);
     });
-    var count = list.parentElement.querySelector('.count');
-    if (count) count.textContent = String(lab.length);
-  }
 
-  async function putLab(entries) {
-    if (busy) return;
-    busy = true;
-    labSubmit.disabled = true;
-    labStatus.className = 'status';
-    labStatus.textContent = 'Saving…';
-    try {
-      var res = await fetch('/api/void-admin/lab', {
-        method: 'PUT',
-        credentials: 'same-origin',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ entries: entries }),
+    function groupLabel(group) {
+      if (group === 'here') return 'here';
+      if (group === 'ou') return 'origin';
+      if (group === 'sq') return 'elsewhere';
+      return '';
+    }
+
+    function renderLab() {
+      var list = document.getElementById('lab-list');
+      list.replaceChildren();
+      lab.forEach(function (entry, index) {
+        var li = document.createElement('li');
+        var main = document.createElement('div');
+        main.className = 'lab-main';
+        var link = document.createElement('a');
+        link.href = entry.href;
+        link.textContent = entry.title;
+        if (/^https?:/i.test(entry.href)) {
+          link.target = '_blank';
+          link.rel = 'noreferrer';
+        }
+        var blurb = document.createElement('span');
+        blurb.className = 'd';
+        blurb.textContent = entry.blurb || entry.href;
+        main.append(link, blurb);
+        var meta = document.createElement('span');
+        meta.className = 'when';
+        meta.textContent = groupLabel(entry.group);
+        var edit = document.createElement('button');
+        edit.type = 'button';
+        edit.className = 'textbtn';
+        edit.setAttribute('data-lab-edit', String(index));
+        edit.textContent = 'Edit';
+        var remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'textbtn';
+        remove.setAttribute('data-lab-del', String(index));
+        remove.textContent = 'Delete';
+        li.append(main, meta, edit, remove);
+        list.append(li);
       });
-      if (!res.ok) {
-        var errNode = document.getElementById(document.getElementById('view-compose').hidden ? 'lab-index-status' : 'lab-status');
-        errNode.className = 'status err';
-        errNode.textContent = await readError(res);
+      var count = list.parentElement.querySelector('.count');
+      if (count) count.textContent = String(lab.length);
+    }
+
+    async function putLab(entries) {
+      if (busy) return;
+      busy = true;
+      document.getElementById('lab-submit').disabled = true;
+      var statusNode = document.getElementById('view-compose').hidden
+        ? document.getElementById('lab-index-status')
+        : labStatus;
+      statusNode.className = 'status';
+      statusNode.textContent = 'Saving…';
+      try {
+        var res = await fetch('/api/void-admin/lab', {
+          method: 'PUT',
+          credentials: 'same-origin',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ entries: entries }),
+        });
+        if (!res.ok) {
+          statusNode.className = 'status err';
+          statusNode.textContent = await readError(res);
+          return;
+        }
+        var payload = await res.json();
+        lab = Array.isArray(payload.entries) ? payload.entries : entries;
+        renderLab();
+        markSaved(statusNode, payload, null);
+        var link = statusNode.querySelector('a[href="/api/void"]');
+        if (link && !document.getElementById('view-compose').hidden) {
+          link.addEventListener('click', function (click) {
+            click.preventDefault();
+            var depth = (history.state && history.state.depth) || 0;
+            if (depth > 0) history.go(-depth);
+            else apply({ view: 'index', depth: 0 });
+          });
+        }
+      } catch (error) {
+        statusNode.className = 'status err';
+        statusNode.textContent = 'The save did not reach the server.';
+      } finally {
+        busy = false;
+        document.getElementById('lab-submit').disabled = false;
+      }
+    }
+
+    document.getElementById('link-form').addEventListener('submit', function (event) {
+      event.preventDefault();
+      var title = document.getElementById('lab-title').value.trim();
+      var href = document.getElementById('lab-href').value.trim();
+      var blurb = document.getElementById('lab-blurb').value.trim();
+      var group = document.getElementById('lab-group').value;
+      if (!title || !href) {
+        labStatus.className = 'status err';
+        labStatus.textContent = 'Add a title and a URL.';
         return;
       }
-      var payload = await res.json();
-      lab = Array.isArray(payload.entries) ? payload.entries : entries;
-      renderLab();
-      var message = commitMessage(payload.commitUrl, payload.unchanged, 'Saved. ');
-      if (document.getElementById('view-compose').hidden) {
-        var indexStatus = document.getElementById('lab-index-status');
-        indexStatus.className = 'status ok';
-        indexStatus.replaceChildren(message);
+      var next = lab.slice();
+      if (editingLab === null) {
+        var created = { title: title, blurb: blurb, href: href };
+        if (group) created.group = group;
+        next.push(created);
       } else {
-        resetLinkFields();
-        editing = false;
-        headingEl.textContent = 'Add';
-        setMode('link');
-        labStatus.className = 'status ok';
-        labStatus.replaceChildren(message);
+        var previous = Object.assign({}, lab[editingLab], { title: title, blurb: blurb, href: href });
+        if (group) previous.group = group;
+        next[editingLab] = previous;
       }
-    } catch (error) {
-      var failNode = document.getElementById(document.getElementById('view-compose').hidden ? 'lab-index-status' : 'lab-status');
-      failNode.className = 'status err';
-      failNode.textContent = 'The save did not reach the server.';
-    } finally {
-      busy = false;
-      labSubmit.disabled = false;
+      putLab(next);
+    });
+
+    document.getElementById('lab-list').addEventListener('click', function (event) {
+      var edit = closest(event, '[data-lab-edit]');
+      var remove = closest(event, '[data-lab-del]');
+      if (edit) {
+        var index = Number(edit.getAttribute('data-lab-edit'));
+        var entry = lab[index];
+        if (!entry) return;
+        editingLab = index;
+        document.getElementById('lab-title').value = entry.title || '';
+        document.getElementById('lab-href').value = entry.href || '';
+        document.getElementById('lab-blurb').value = entry.blurb || '';
+        document.getElementById('lab-group').value = entry.group || '';
+        push({ view: 'link' });
+        return;
+      }
+      if (!remove) return;
+      if (remove.getAttribute('data-confirm') !== '1') {
+        remove.setAttribute('data-confirm', '1');
+        remove.textContent = 'Confirm';
+        return;
+      }
+      putLab(lab.filter(function (_, i) { return i !== Number(remove.getAttribute('data-lab-del')); }));
+    });
+
+    document.getElementById('view-index').addEventListener('click', async function (event) {
+      var button = closest(event, '[data-folder-private]');
+      if (!button) return;
+      event.preventDefault();
+      if (busy) return;
+      var folder = button.getAttribute('data-folder');
+      var nextPrivate = button.getAttribute('data-folder-private') === 'true';
+      var statusNode = document.getElementById('folder-status');
+      busy = true;
+      statusNode.className = 'status';
+      statusNode.textContent = 'Saving…';
+      try {
+        var res = await fetch('/api/void-admin/folders', {
+          method: 'PUT',
+          credentials: 'same-origin',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ folder: folder, private: nextPrivate }),
+        });
+        if (!res.ok) {
+          statusNode.className = 'status err';
+          statusNode.textContent = await readError(res);
+          return;
+        }
+        var payload = await res.json();
+        var group = button.parentElement;
+        group.querySelectorAll('button').forEach(function (item) {
+          item.setAttribute('aria-pressed', item === button ? 'true' : 'false');
+        });
+        var option = folderEl.querySelector('option[value="' + (window.CSS && CSS.escape ? CSS.escape(folder) : folder) + '"]');
+        if (option) option.setAttribute('data-private', nextPrivate ? 'true' : 'false');
+        folders.forEach(function (item) {
+          if (item.id === folder) item.private = nextPrivate;
+        });
+        markSaved(statusNode, payload, null);
+      } catch (error) {
+        statusNode.className = 'status err';
+        statusNode.textContent = 'The save did not reach the server.';
+      } finally {
+        busy = false;
+      }
+    });
+
+    window.addEventListener('popstate', function (event) {
+      if (applying) return;
+      apply(event.state || { view: 'index', depth: 0 });
+    });
+
+    if (!history.state || !history.state.view) history.replaceState({ view: 'index', depth: 0 }, '', location.pathname);
+    else apply(history.state);
+    if (location.hash === '#new' || location.hash === '#add' || location.hash === '#add=page' || location.hash === '#add=link') {
+      history.replaceState({ view: 'index', depth: 0 }, '', location.pathname);
+      openAdd();
+      if (location.hash === '#add=page') {
+        syncFolder();
+        push({ view: 'page', doc: 'edit' });
+      } else if (location.hash === '#add=link') push({ view: 'link' });
     }
-  }
-
-  function saveLabEntry(event) {
-    event.preventDefault();
-    var title = labTitle.value.trim();
-    var href = labHref.value.trim();
-    var blurb = labBlurb.value.trim();
-    var group = labGroup.value;
-    if (!title || !href) {
-      labStatus.className = 'status err';
-      labStatus.textContent = 'Add a title and a URL.';
-      return;
-    }
-    var next = lab.slice();
-    if (editingLab === null) {
-      var created = { title: title, blurb: blurb, href: href };
-      if (group) created.group = group;
-      next.push(created);
-    } else {
-      var previous = Object.assign({}, lab[editingLab], { title: title, blurb: blurb, href: href });
-      if (previous.blurb !== lab[editingLab].blurb) delete previous.blurbPlaceholder;
-      if (group) previous.group = group;
-      next[editingLab] = previous;
-    }
-    putLab(next);
-  }
-
-  function openLink(index) {
-    var entry = lab[index];
-    if (!entry) return;
-    editing = true;
-    editingLab = index;
-    headingEl.textContent = 'Edit resource link';
-    labTitle.value = entry.title || '';
-    labHref.value = entry.href || '';
-    labBlurb.value = entry.blurb || '';
-    labGroup.value = entry.group || '';
-    labSubmit.textContent = 'Save link';
-    clearStatus(labStatus);
-    setMode('link');
-    showCompose();
-    labTitle.focus();
-  }
-
-  titleEl.addEventListener('input', function () {
-    if (!slugLocked && !slugTouched) slugEl.value = slugify(titleEl.value);
-    showSlugHint();
-    updatePreview();
-  });
-  slugEl.addEventListener('input', function () {
-    if (!slugLocked) slugTouched = true;
-    showSlugHint();
-  });
-  folderEl.addEventListener('change', syncFolderFields);
-  bodyEl.addEventListener('input', updatePreview);
-  document.getElementById('page-form').addEventListener('submit', savePage);
-  document.getElementById('add-open').addEventListener('click', openAdd);
-  document.getElementById('compose-close').addEventListener('click', showIndex);
-  document.getElementById('mode-link').addEventListener('click', function () { chooseMode('link'); });
-  document.getElementById('mode-page').addEventListener('click', function () { chooseMode('page'); });
-  document.getElementById('vis-public').addEventListener('click', function () { setPrivate(false); });
-  document.getElementById('vis-private').addEventListener('click', function () { setPrivate(true); });
-  document.getElementById('show-write').addEventListener('click', function () { setPane('write'); });
-  document.getElementById('show-preview').addEventListener('click', function () { setPane('preview'); });
-
-  function closest(event, selector) {
-    var node = event.target;
-    if (node && !node.closest) node = node.parentElement;
-    if (!node || !node.closest) return null;
-    return node.closest(selector);
-  }
-
-  document.getElementById('toolbar').addEventListener('click', function (event) {
-    var button = closest(event, '[data-fmt]');
-    if (!button) return;
-    var fmt = button.getAttribute('data-fmt');
-    if (fmt === 'bold') wrap('**', '**');
-    else if (fmt === 'italic') wrap('*', '*');
-    else if (fmt === 'h2') prefixLines('## ', /^#{1,6}\s+/);
-    else if (fmt === 'h3') prefixLines('### ', /^#{1,6}\s+/);
-    else if (fmt === 'link') insertLink();
-    else if (fmt === 'code') wrap('`', '`');
-    else if (fmt === 'fence') insertFence();
-    else if (fmt === 'quote') prefixLines('> ', /^>\s?/);
-    else if (fmt === 'list') prefixLines('- ', /^[-*]\s+/);
-  });
-  document.getElementById('view-index').addEventListener('click', function (event) {
-    var button = closest(event, '[data-edit-page]');
-    if (!button) return;
-    openPage(button.getAttribute('data-edit-page'), button.getAttribute('data-slug'), button.getAttribute('data-ext'));
-  });
-  document.getElementById('link-form').addEventListener('submit', saveLabEntry);
-  document.getElementById('lab-list').addEventListener('click', function (event) {
-    var edit = closest(event, '[data-lab-edit]');
-    var remove = closest(event, '[data-lab-del]');
-    if (edit) {
-      openLink(Number(edit.getAttribute('data-lab-edit')));
-      return;
-    }
-    if (!remove) return;
-    if (remove.getAttribute('data-confirm') !== '1') {
-      remove.setAttribute('data-confirm', '1');
-      remove.textContent = 'Confirm';
-      return;
-    }
-    var drop = Number(remove.getAttribute('data-lab-del'));
-    putLab(lab.filter(function (_, i) { return i !== drop; }));
-  });
-
-  if (location.hash === '#new' || location.hash === '#add') openAdd();
-  else if (location.hash === '#add=link') {
-    openAdd();
-    chooseMode('link');
-  } else if (location.hash === '#add=page') {
-    openAdd();
-    chooseMode('page');
   }
 })();

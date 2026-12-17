@@ -2,40 +2,55 @@ import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import react from '@astrojs/react';
 import rehypeMermaid from 'rehype-mermaid';
+import visibility from './src/data/folder-visibility.json' with { type: 'json' };
+import { folderIsPrivate } from './netlify/edge-shared/admin-files.js';
+
+function dir(label, directory, extra = {}) {
+  const folder = directory.replace(/^notes\//, '');
+  if (folderIsPrivate(folder, visibility)) return null;
+  return { label, autogenerate: { directory, ...extra } };
+}
+
+function keep(items) {
+  return items.filter(Boolean);
+}
 
 const themeBoot = `(function(){var t=null;try{t=localStorage.getItem('ob-theme')}catch(e){}if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';var r=document.documentElement;r.dataset.theme=t;r.classList.add('js');try{localStorage.setItem('starlight-theme',t)}catch(e){}try{if(sessionStorage.getItem('ssr:devmode')==='1')r.classList.add('ssr-unlocked');else r.classList.add('ssr-locked')}catch(e){r.classList.add('ssr-locked')}})();`;
 
-const publicSidebar = [
-  { label: 'Frontend', autogenerate: { directory: 'notes/frontend' } },
-  { label: 'Backend', autogenerate: { directory: 'notes/backend' } },
-  { label: 'System Programming', autogenerate: { directory: 'notes/system-programming' } },
-  { label: 'Browser', autogenerate: { directory: 'notes/browser' } },
-  { label: 'Databases', autogenerate: { directory: 'notes/databases' } },
-  { label: 'OS', autogenerate: { directory: 'notes/os' } },
-  { label: 'Random Explorations', autogenerate: { directory: 'notes/random-explorations' } },
-  { label: 'Thinking Patterns', autogenerate: { directory: 'notes/thinking-patterns' } },
+const publicSidebar = keep([
+  dir('Frontend', 'notes/frontend'),
+  dir('Backend', 'notes/backend'),
+  dir('System Programming', 'notes/system-programming'),
+  dir('Browser', 'notes/browser'),
+  dir('Databases', 'notes/databases'),
+  dir('OS', 'notes/os'),
+  dir('Random Explorations', 'notes/random-explorations'),
+  dir('Thinking Patterns', 'notes/thinking-patterns'),
   {
     label: 'Learning Resources',
-    items: [
-      { label: 'Book Notes', autogenerate: { directory: 'notes/learning-resources/book-notes' } },
-      { label: 'To-Read', autogenerate: { directory: 'notes/learning-resources/to-read' } },
-      { label: 'Courses', autogenerate: { directory: 'notes/learning-resources/courses' } },
-    ],
+    items: keep([
+      dir('Book Notes', 'notes/learning-resources/book-notes'),
+      dir('To-Read', 'notes/learning-resources/to-read'),
+      dir('Courses', 'notes/learning-resources/courses'),
+    ]),
   },
-  { label: 'Conference Talks', autogenerate: { directory: 'notes/conference-talks' } },
-  { label: 'Research Papers', autogenerate: { directory: 'notes/research-papers' } },
+  dir('Conference Talks', 'notes/conference-talks'),
+  dir('Research Papers', 'notes/research-papers'),
   {
     label: 'Projects & Tools',
-    items: [
-      { label: 'Project Ideas', autogenerate: { directory: 'notes/projects', collapsed: true } },
-      { label: 'LuminaJS', autogenerate: { directory: 'notes/projects/luminajs' } },
-      { label: 'Prompt Library', autogenerate: { directory: 'notes/projects/prompt-library' } },
-      { label: 'HandsFree', autogenerate: { directory: 'notes/projects/handsfree' } },
-      { label: 'Hacks', autogenerate: { directory: 'notes/projects/hacks' } },
-    ],
+    items: keep([
+      dir('Project Ideas', 'notes/projects', { collapsed: true }),
+      dir('LuminaJS', 'notes/projects/luminajs'),
+      dir('Prompt Library', 'notes/projects/prompt-library'),
+      dir('HandsFree', 'notes/projects/handsfree'),
+      dir('Hacks', 'notes/projects/hacks'),
+    ]),
   },
-  { label: 'Dev Tooling', autogenerate: { directory: 'notes/dev-tooling' } },
-];
+  dir('Dev Tooling', 'notes/dev-tooling'),
+  dir('Physics', 'notes/theoretical-physics'),
+  dir('Quantum computing', 'notes/quantum-computing'),
+  dir('Handbooks', 'notes/handbooks'),
+]);
 
 const sidebar = publicSidebar;
 

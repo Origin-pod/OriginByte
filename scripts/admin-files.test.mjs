@@ -10,17 +10,25 @@ import {
   NOTE_FOLDERS,
   NOTE_FRONTMATTER,
   PRIVATE_NOTE_FOLDERS,
+  VISIBILITY_PATH,
   WRITINGS_FOLDER,
   buildNoteMarkdown,
   buildPageMarkdown,
   buildWritingMarkdown,
+  defaultFolderPrivate,
+  folderIsPrivate,
+  formatFolderVisibility,
   formatLab,
   isAllowedWritePath,
   markdownWithoutDuplicateTitle,
   pageFilePath,
+  parseFolderVisibility,
   parsePage,
   parseWriting,
+  resolvePrivate,
+  sanitizeFolderVisibility,
   sanitizeLabEntries,
+  setFolderVisibility,
   writingFilePath,
 } from '../netlify/edge-shared/admin-files.js';
 
@@ -47,6 +55,8 @@ test('writing paths stay inside the blog directory', () => {
   }
   assert.equal(writingFilePath('a'.repeat(81)), null);
   assert.equal(isAllowedWritePath(LAB_PATH), true);
+  assert.equal(isAllowedWritePath(VISIBILITY_PATH), true);
+  assert.equal(isAllowedWritePath('src/data/folder-visibility.json.bak'), false);
   assert.equal(isAllowedWritePath('src/content/blog/ok-note.md'), true);
   assert.equal(isAllowedWritePath('src/content/blog/../apps.ts'), false);
   assert.equal(isAllowedWritePath('src/data/apps.ts'), false);
@@ -151,9 +161,9 @@ Body
   assert.equal(parsed.description, 'Where a key lives.');
   assert.deepEqual(parsed.extra, ['sidebar:', '  badge:', '    text: sample', '    variant: tip']);
   assert.match(parsed.body, /^import Widget/);
-  const built = buildNoteMarkdown({ ...parsed, private: true, date: '2026-01-01' });
+  const built = buildNoteMarkdown({ ...parsed, private: true, date: '2026-01-01' }, false);
   assert.equal(built.error, undefined);
-  assert.doesNotMatch(built.text, /private:/);
+  assert.match(built.text, /private: true/);
   assert.doesNotMatch(built.text, /^date:/m);
   const again = parseWriting(built.text, NOTE_FRONTMATTER);
   assert.equal(again.title, parsed.title);
@@ -194,7 +204,63 @@ test('public writing omits the private flag', () => {
   });
   assert.match(built.text, /^---\n/);
   assert.doesNotMatch(built.text, /private:/);
-  assert.equal(parseWriting(built.text).private, false);
+  assert.equal(parseWriting(built.text).private, null);
+  assert.equal(resolvePrivate(null, false), false);
+});
+
+test('note files can force public or private against the folder default', () => {
+  assert.equal(defaultFolderPrivate('theoretical-physics'), true);
+  assert.equal(defaultFolderPrivate('quantum-computing'), true);
+  assert.equal(defaultFolderPrivate('handbooks'), true);
+  assert.equal(defaultFolderPrivate('frontend'), false);
+  assert.equal(defaultFolderPrivate('projects/hacks'), false);
+  assert.equal(defaultFolderPrivate(WRITINGS_FOLDER), false);
+
+  const sealed = buildNoteMarkdown({ title: 'Hidden', body: 'No.\n', private: true }, false);
+  assert.match(sealed.text, /private: true/);
+  assert.equal(parsePage(sealed.text, 'frontend').private, true);
+  assert.equal(resolvePrivate(parsePage(sealed.text, 'frontend').private, false), true);
+
+  const opened = buildNoteMarkdown({ title: 'Shown', body: 'Yes.\n', private: false }, true);
+  assert.match(opened.text, /private: false/);
+  assert.equal(parsePage(opened.text, 'handbooks').private, false);
+  assert.equal(resolvePrivate(false, true), false);
+
+  const inherited = buildNoteMarkdown({ title: 'Draft', body: 'Stay.\n', private: true }, true);
+  assert.doesNotMatch(inherited.text, /private:/);
+  assert.equal(parsePage(inherited.text, 'handbooks').private, null);
+  assert.equal(resolvePrivate(null, true), true);
+
+  const omitted = `---\ntitle: "Plain"\n---\n\nBody\n`;
+  assert.equal(parsePage(omitted, 'frontend').private, null);
+  assert.equal(resolvePrivate(null, folderIsPrivate('frontend', { folders: {} })), false);
+  assert.equal(resolvePrivate(null, folderIsPrivate('theoretical-physics', { folders: {} })), true);
+});
+
+test('folder visibility overrides defaults and only stores allowlisted folders', async () => {
+  assert.equal(sanitizeFolderVisibility({ folders: { nope: true } }).error, 'That folder is not editable.');
+  assert.equal(sanitizeFolderVisibility({ folders: { frontend: 'yes' } }).error, 'Visibility must be public or private.');
+  assert.equal(sanitizeFolderVisibility(['frontend']).error !== undefined, true);
+
+  const saved = setFolderVisibility({ folders: {} }, 'frontend', true);
+  assert.equal(saved.error, undefined);
+  assert.deepEqual(saved.config.folders, { frontend: true });
+  assert.equal(folderIsPrivate('frontend', saved.config), true);
+  assert.match(formatFolderVisibility(saved.config), /"frontend": true/);
+
+  const opened = setFolderVisibility({ folders: {} }, 'theoretical-physics', false);
+  assert.equal(folderIsPrivate('theoretical-physics', opened.config), false);
+  assert.equal(folderIsPrivate('handbooks', opened.config), true);
+
+  const back = setFolderVisibility(opened.config, 'theoretical-physics', true);
+  assert.deepEqual(back.config.folders, {});
+  assert.equal(formatFolderVisibility(back.config), '{\n  "folders": {}\n}\n');
+
+  const round = parseFolderVisibility(formatFolderVisibility(saved.config));
+  assert.deepEqual(round.config, saved.config);
+  assert.equal(isAllowedWritePath(VISIBILITY_PATH), true);
+  const onDisk = JSON.parse(await readFile(join(root, VISIBILITY_PATH), 'utf8'));
+  assert.deepEqual(parseFolderVisibility(JSON.stringify(onDisk)).config.folders, onDisk.folders);
 });
 
 test('lab links reject unsafe urls and round-trip the data file', async () => {
