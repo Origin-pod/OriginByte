@@ -49,7 +49,7 @@ The DB Simulator has one canonical URL: `/dbsim/`. `public/_redirects` proxies t
 
 ## Add a book
 
-The library is built from Goodreads user `166403141`. `scripts/sync-goodreads.mjs` runs before `astro build`. It tries `https://www.goodreads.com/review/list_rss/166403141?shelf=currently-reading|read` and, if that feed is empty, the public shelf widget. The to-read shelf is not synced or shown. If both fail, `src/data/goodreads.json` is left as it is, so the build still succeeds. A Netlify rebuild refreshes the list: in the Netlify UI, open Deploys and choose Trigger deploy, or call a build hook if one is configured for the site.
+The library is built from Goodreads user `166403141`. `scripts/sync-goodreads.mjs` runs before `astro build`. It tries `https://www.goodreads.com/review/list_rss/166403141?shelf=currently-reading|read` and, if that feed is empty, the public shelf widget. The to-read shelf is not synced or shown. Currently reading is pinned to one title, The Cold Start Problem; any other book on that shelf is dropped. If both fail, `src/data/goodreads.json` is left as it is, so the build still succeeds. A Netlify rebuild refreshes the list: in the Netlify UI, open Deploys and choose Trigger deploy, or call a build hook if one is configured for the site.
 
 Optional PDFs are `fileUrl`s in `src/data/library-files.ts`, keyed by the exact Goodreads title. The page groups by status only. There is no progress and no per-book page.
 

@@ -20,11 +20,10 @@ export interface TimelineSeg {
   label: string;
   left: string;
   width: string;
-  kind?: 'edu' | 'now';
+  kind?: 'now';
 }
 
 export const timeline: TimelineSeg[] = [
-  { href: '#edu', label: 'IIIT Bhopal', left: '6%', width: '43%', kind: 'edu' },
   { href: '#tekion', label: 'Tekion', left: '50%', width: '33%' },
   { href: '#glean', label: 'Glean', left: '84%', width: '8.5%' },
   { href: '#harness', label: 'H', left: '93%', width: '7%', kind: 'now' },
@@ -104,11 +103,4 @@ export const project = {
   title: 'DB Simulator',
   summary:
     'A visual, modular database builder: compose engine blocks — storage engines (LSM trees, B-trees), concurrency control (MVCC, 2PL), recovery (WAL, ARIES) and indexing — and learn the internals through real-time experiments and trade-off visualisations.',
-};
-
-export const education = {
-  when: '2018 — 2022',
-  school: 'Indian Institute of Information Technology, Bhopal',
-  detail: 'B.Tech, Information Technology',
-  cgpa: '9.35',
 };
