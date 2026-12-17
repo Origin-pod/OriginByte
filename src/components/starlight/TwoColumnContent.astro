@@ -1,5 +1,5 @@
 ---
-const { toc, editUrl } = Astro.locals.starlightRoute;
+const { toc } = Astro.locals.starlightRoute;
 ---
 
 <div class="note-columns">
@@ -8,11 +8,6 @@ const { toc, editUrl } = Astro.locals.starlightRoute;
     toc && (
       <aside class="toc right-sidebar-container">
         <slot name="right-sidebar" />
-        {editUrl && (
-          <a class="edit" href={editUrl}>
-            Edit this note on GitHub ↗
-          </a>
-        )}
       </aside>
     )
   }

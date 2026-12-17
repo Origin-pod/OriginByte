@@ -195,7 +195,6 @@ body[data-page="post"]{--colw:620px}
 .toc a{display:block;padding:3px 0;color:var(--soft);transition:color .15s}
 .toc a:hover,.toc a.on{color:var(--ink)}
 .toc a.d2{padding-left:10px}
-.toc .edit{margin-top:22px;display:block;color:var(--soft);font-size:12.5px}
 .crumb{font:12px var(--mono);color:var(--soft);display:flex;gap:8px;flex-wrap:wrap}
 .crumb a:hover{color:var(--ink)}
 article h1{font:400 46px/1.02 var(--serif);color:var(--ink);letter-spacing:-.015em;margin:14px 0 10px}

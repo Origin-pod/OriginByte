@@ -1,10 +1,12 @@
 ---
+import { noteRepoPath } from '../../data/content-path.js';
 import { shelfMeta } from '../../data/shelves';
 
 const { entry } = Astro.locals.starlightRoute;
 const slug = String(entry.id).replace(/\.mdx?$/, '');
 const section = slug.split('/')[1] || '';
 const shelf = shelfMeta[section];
+const file = noteRepoPath(String(entry.id));
 ---
 
 <div class="crumb" data-r>
@@ -14,5 +16,6 @@ const shelf = shelfMeta[section];
       / <a href={`/notes/#${section}`}>{shelf?.title ?? section}</a>
     </>
   )}
+  {file && <span data-ob-file={file} hidden></span>}
 </div>
 <h1 id="_top" data-r>{entry.data.title}</h1>

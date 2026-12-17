@@ -170,9 +170,12 @@ function fileRows(folder) {
     .map((page) => {
       const priv = shownPrivate(folder, page);
       const href = escape(page.href);
-      const edit = `${href}#edit`;
+      const edit = page.path
+        ? `/api/void/edit?path=${encodeURIComponent(page.path)}&from=${encodeURIComponent('/api/void')}`
+        : '';
+      const editLink = edit ? `<a class="textbtn" href="${escape(edit)}">Edit</a>` : '';
       const when = writings ? `<span class="when">${escape(page.date || '')}</span>` : '';
-      return `<li><a class="title-link" href="${href}">${escape(page.title)}</a>${when}${badge(priv)}<a class="textbtn" href="${edit}">Edit</a></li>`;
+      return `<li><a class="title-link" href="${href}">${escape(page.title)}</a>${when}${badge(priv)}${editLink}</li>`;
     })
     .join('');
 }

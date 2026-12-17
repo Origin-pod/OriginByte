@@ -81,9 +81,6 @@ export default defineConfig({
       disable404Route: true,
       credits: false,
       lastUpdated: false,
-      editLink: {
-        baseUrl: 'https://github.com/Origin-pod/OriginByte/edit/master/',
-      },
       social: [
         { icon: 'github', label: 'GitHub', href: 'https://github.com/Origin-pod' },
         { icon: 'x.com', label: 'X', href: 'https://x.com/sheetalssr' },

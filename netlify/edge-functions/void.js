@@ -25,7 +25,7 @@ async function inflate(chunks) {
 function meta() {
   if (!metaPromise) {
     metaPromise = !catalog.meta || !catalog.meta.length
-      ? Promise.resolve({ private: [], publicExceptions: [], privatePrefixes: [] })
+      ? Promise.resolve({ private: [], publicExceptions: [], privatePrefixes: [], files: {} })
       : inflate(catalog.meta).then((text) => JSON.parse(text));
   }
   return metaPromise;
@@ -69,12 +69,60 @@ function underPrivateFolder(pathname, sealed) {
   return prefixes.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
 }
 
+function routePath(pathname) {
+  if (pathname.length > 1 && pathname.endsWith('/')) return pathname.slice(0, -1);
+  return pathname;
+}
+
+function fileHref(sealed, path) {
+  const files = sealed && sealed.files;
+  if (!files || typeof files !== 'object' || typeof path !== 'string' || !path) return '';
+  if (!Object.prototype.hasOwnProperty.call(files, path)) return '';
+  const href = files[path];
+  if (typeof href !== 'string' || !href.startsWith('/')) return '';
+  return href;
+}
+
+async function serveEditor(url, cookie, secret) {
+  if (!(await authed(cookie, secret))) return notFound();
+  const requested = url.searchParams.get('path') || url.searchParams.get('edit') || '';
+  const href = fileHref(await meta(), requested);
+  if (!href) return notFound();
+  const page = await pageHtml(href);
+  if (!page) return notFound();
+  return html(page);
+}
+
+function unlockStatus() {
+  return new Response(null, {
+    status: 204,
+    headers: {
+      'cache-control': 'private, no-store',
+      'cdn-cache-control': 'no-store',
+      'x-robots-tag': 'noindex, nofollow',
+    },
+  });
+}
+
 export default async (request, context) => {
   const url = new URL(request.url);
   const secret = Netlify.env.get('VOID_PASSWORD') || '';
   const cookie = context.cookies.get('ob-void');
+  const pathname = routePath(url.pathname);
 
-  if (url.pathname === '/api/void' || url.pathname === '/api/void/') {
+  if (request.method === 'GET' && pathname === '/api/void' && url.searchParams.get('check') === '1') {
+    if (!(await authed(cookie, secret))) return notFound();
+    return unlockStatus();
+  }
+
+  if (
+    request.method === 'GET' &&
+    (pathname === '/api/void/edit' || (pathname === '/api/void' && url.searchParams.has('edit')))
+  ) {
+    return serveEditor(url, cookie, secret);
+  }
+
+  if (pathname === '/api/void') {
     if (request.method === 'POST') {
       const form = await request.formData();
       const word = String(form.get('word') ?? '');
@@ -102,18 +150,18 @@ export default async (request, context) => {
 
   const key = url.pathname.endsWith('/') ? url.pathname : `${url.pathname}/`;
   const sealed = await meta();
-  if (await authed(cookie, secret)) {
-    // Authenticated visits get the calm read view, including pages that are also public files.
-    const page = await pageHtml(key);
-    if (page) return html(page);
-    return context.next();
-  }
-  if (list(sealed.private).includes(key)) return notFound();
-  if (list(sealed.publicExceptions).includes(key)) return context.next();
-  if (underPrivateFolder(url.pathname, sealed)) return notFound();
-  return context.next();
+  // Public notes and writings stay on the static file so the CDN cache is shared.
+  // Only pages that are absent from the public site swap in the calm read view.
+  const hidden =
+    list(sealed.private).includes(key) ||
+    (underPrivateFolder(url.pathname, sealed) && !list(sealed.publicExceptions).includes(key));
+  if (!hidden) return context.next();
+  if (!(await authed(cookie, secret))) return notFound();
+  const page = await pageHtml(key);
+  if (page) return html(page);
+  return notFound();
 };
 
 export const config = {
-  path: ['/api/void', '/blog/*', '/notes/*'],
+  path: ['/api/void', '/api/void/', '/api/void/edit', '/api/void/edit/', '/blog/*', '/notes/*'],
 };

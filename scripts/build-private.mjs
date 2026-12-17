@@ -41,6 +41,7 @@ const config = visibility.config;
 const privateHrefs = [];
 const publicExceptions = [];
 const privatePrefixes = [];
+const files = {};
 const read = {};
 
 function noteHref(folder, slug) {
@@ -76,7 +77,8 @@ async function notePages(folder) {
   for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
     const ext = entry.name.endsWith('.mdx') ? 'mdx' : 'md';
     const slug = entry.name.slice(0, -(ext.length + 1));
-    if (!pageFilePath(folder, slug, ext)) throw new Error(`Note filename is not editable: ${folder}/${entry.name}`);
+    const path = pageFilePath(folder, slug, ext);
+    if (!path) throw new Error(`Note filename is not editable: ${folder}/${entry.name}`);
     const parsed = parseWriting(await readFile(join(dir, entry.name), 'utf8'), NOTE_FRONTMATTER);
     const sealed = resolvePrivate(parsed.private, inherited);
     const href = noteHref(folder, slug);
@@ -85,6 +87,7 @@ async function notePages(folder) {
       folderLabel: FOLDER_LABELS[folder],
       slug,
       ext,
+      path,
       href,
       title: parsed.title || slug,
       date: '',
@@ -95,6 +98,7 @@ async function notePages(folder) {
       extra: parsed.extra,
     };
     read[href] = articleHtml(page);
+    files[path] = href;
     if (sealed) privateHrefs.push(href);
     else if (inherited) publicExceptions.push(href);
     notes.push(page);
@@ -109,7 +113,8 @@ const writings = [];
 for (const name of writingNames) {
   if (!name.endsWith('.md')) throw new Error(`Unexpected file in src/content/blog: ${name}`);
   const slug = name.slice(0, -3);
-  if (!writingFilePath(slug)) throw new Error(`Blog filename is not a safe slug: ${name}`);
+  const path = writingFilePath(slug);
+  if (!path) throw new Error(`Blog filename is not a safe slug: ${name}`);
   const parsed = parseWriting(await readFile(join(BLOG, name), 'utf8'));
   const sealed = resolvePrivate(parsed.private, writingsPrivate);
   const href = `/blog/${slug}/`;
@@ -118,6 +123,7 @@ for (const name of writingNames) {
     folderLabel: FOLDER_LABELS[WRITINGS_FOLDER],
     slug,
     ext: 'md',
+    path,
     href,
     title: parsed.title || slug,
     date: parsed.date,
@@ -127,6 +133,7 @@ for (const name of writingNames) {
     extra: parsed.extra,
   };
   read[href] = articleHtml(page);
+  files[path] = href;
   if (sealed) privateHrefs.push(href);
   writings.push(page);
 }
@@ -272,7 +279,7 @@ if (existsSync(distRoot)) {
 const editor = await readFile(CLIENT, 'utf8');
 if (editor.includes('</script>')) throw new Error('sealed desk client cannot contain a closing script tag');
 const emitted = emitCatalog(
-  { private: privateHrefs, publicExceptions, privatePrefixes },
+  { private: privateHrefs, publicExceptions, privatePrefixes, files },
   read,
 );
 const emittedEditor = emitArray(chunkString(editor), '');

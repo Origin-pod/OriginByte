@@ -11,6 +11,7 @@ import {
   folderIsPrivate,
   formatFolderVisibility,
   formatLab,
+  contentFileRef,
   isAllowedWritePath,
   pageFilePath,
   parseFolderVisibility,
@@ -230,6 +231,29 @@ async function putPage(token, branch, request) {
   return putPageValue(token, branch, body.value);
 }
 
+async function getFile(token, branch, url) {
+  const ref = contentFileRef(url.searchParams.get('path') || '');
+  if (!ref) return json({ error: 'That file is not editable.' }, 400);
+  const params = new URL(url.href);
+  params.searchParams.set('folder', ref.folder);
+  params.searchParams.set('slug', ref.slug);
+  params.searchParams.set('ext', ref.ext);
+  return getPage(token, branch, params);
+}
+
+async function putFile(token, branch, request) {
+  const body = await readJson(request);
+  if (body.error) return json({ error: body.error }, 400);
+  const ref = contentFileRef(body.value && body.value.path);
+  if (!ref) return json({ error: 'That file is not editable.' }, 400);
+  return putPageValue(token, branch, {
+    ...body.value,
+    folder: ref.folder,
+    slug: ref.slug,
+    ext: ref.ext,
+  });
+}
+
 async function getWriting(token, branch, url) {
   const params = new URL(url.href);
   params.searchParams.set('folder', WRITINGS_FOLDER);
@@ -322,12 +346,15 @@ async function route(request) {
   const routes = new Set([
     '/api/void-admin/writing',
     '/api/void-admin/page',
+    '/api/void-admin/file',
     '/api/void-admin/lab',
     '/api/void-admin/folders',
   ]);
   if (routes.has(pathname) && request.method !== 'GET' && request.method !== 'PUT') {
     return json({ error: 'Use GET or PUT.' }, 405);
   }
+  if (pathname === '/api/void-admin/file' && request.method === 'GET') return getFile(token, branch, url);
+  if (pathname === '/api/void-admin/file' && request.method === 'PUT') return putFile(token, branch, request);
   if (pathname === '/api/void-admin/page' && request.method === 'GET') return getPage(token, branch, url);
   if (pathname === '/api/void-admin/page' && request.method === 'PUT') return putPage(token, branch, request);
   if (pathname === '/api/void-admin/writing' && request.method === 'GET') return getWriting(token, branch, url);
@@ -354,5 +381,11 @@ export default async (request, context) => {
 };
 
 export const config = {
-  path: ['/api/void-admin/writing', '/api/void-admin/page', '/api/void-admin/lab', '/api/void-admin/folders'],
+  path: [
+    '/api/void-admin/writing',
+    '/api/void-admin/page',
+    '/api/void-admin/file',
+    '/api/void-admin/lab',
+    '/api/void-admin/folders',
+  ],
 };

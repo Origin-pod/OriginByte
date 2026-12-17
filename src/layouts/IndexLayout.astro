@@ -15,7 +15,6 @@ interface Props {
   title: string;
   description?: string;
   page?: string;
-  nosurprise?: boolean;
   nochrome?: boolean;
 }
 
@@ -23,7 +22,6 @@ const {
   title,
   description = 'A hand-kept index of the things Sheetal Singh builds, notes, and reads.',
   page = '',
-  nosurprise = false,
   nochrome = false,
 } = Astro.props;
 const fullTitle = page === 'home' ? 'Sheetal Singh — Origin Byte' : `${title} — Sheetal Singh`;
@@ -74,8 +72,8 @@ const canonical = new URL(Astro.url.pathname, Astro.site ?? 'https://sheetal.liv
     </script>
     <noscript><style>[data-r]{opacity:1!important;transform:none!important;filter:none!important}</style></noscript>
   </head>
-  <body data-page={page} data-nosurprise={nosurprise ? '1' : undefined} class:list={[nochrome && 'nochrome']}>
-    <SiteChrome page={page} hideRail={nochrome || page === 'void'} nosurprise={nosurprise} />
+  <body data-page={page} class:list={[nochrome && 'nochrome']}>
+    <SiteChrome page={page} hideRail={nochrome || page === 'void'} />
     <slot />
     <Darkroom />
   </body>

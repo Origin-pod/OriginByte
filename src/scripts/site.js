@@ -27,7 +27,6 @@ if (!d.querySelector('[data-chrome]')) {
 <div class="el"><a href="https://github.com/Origin-pod">GitHub ↗</a><a href="https://x.com/sheetalssr">X ↗</a><a href="https://www.linkedin.com/in/sheetal-singh-218855176">LinkedIn ↗</a><a href="/enter-the-void/">🜲</a></div></div>
 <div class="toast" role="status" aria-live="polite"></div>`;
   body.insertAdjacentHTML('afterbegin', chrome);
-  if (!body.dataset.nosurprise) body.insertAdjacentHTML('beforeend', `<div class="surprise"><button class="btn mag" data-surprise>Surprise me <span class="kbd">R</span></button></div>`);
 }
 const ft = $('#ft');
 if (ft) ft.outerHTML = `<footer class="ft"><span>© 2026 Sheetal Singh <button class="paw" type="button" data-paw aria-label="A small mark">🐾</button></span><span class="r"><button class="ssr-dev-indicator" data-ssr-lock type="button" hidden>dev mode</button><span class="mono" style="font-size:12px">Bengaluru · <span class="ist">--:--</span> IST</span><a class="ft-rune" data-rune data-ssr-rune href="/enter-the-void/" title="speak, friend">🜲</a></span></footer>`;
@@ -99,17 +98,11 @@ $$('[data-rune]').forEach(r => r.addEventListener('click', e => {
   if (clicks >= 5) { clicks = 0; $$('.rune').forEach(x => x.classList.add('glow')); if (!reduced()) sparks(r); toast('speak, friend, and enter. <a href="/enter-the-void/">open the door →</a>', 4200); setTimeout(() => $$('.rune').forEach(x => x.classList.remove('glow')), 4200); }
 }));
 
-/* ---------- surprise me ---------- */
-const PLACES = [['DB Simulator','/hacks/#db'],['a note on B-trees vs LSM trees','/notes/databases/b-trees-vs-lsm/'],['HTML to pixel','/blog/2025-07-02-from-html-to-pixel/'],['Database Internals','/library/'],['the Void','/enter-the-void/'],['a page that isn’t there','/this-page-fell-off-the-shelf/']];
-const surprise = () => { const [n, h] = PLACES[Math.floor(Math.random()*PLACES.length)]; toast(`Taking you to <b style="color:inherit">${n}</b>…`, 1400); setTimeout(() => location.href = h, reduced() ? 0 : 900); };
-$$('[data-surprise]').forEach(b => b.addEventListener('click', surprise));
-
 /* ---------- keyboard ---------- */
 addEventListener('keydown', e => {
   if (e.target.closest('input,textarea') ) { if (e.key === 'Escape') e.target.blur(); return; }
   if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) { const s = $('[data-search]'); if (s) { e.preventDefault(); s.focus(); } return; }
   if (e.key === '/') { const s = $('[data-search]'); if (s) { e.preventDefault(); s.focus(); } }
-  else if (e.key === 'r' || e.key === 'R') { if (!body.dataset.nosurprise || $('[data-surprise]')) surprise(); }
   else if (e.key === 't' || e.key === 'T') flip(root.dataset.theme === 'dark' ? 'light' : 'dark');
   else if (e.key === 'Escape') menu(false);
 });
@@ -259,6 +252,49 @@ addEventListener('keydown', e => {
   heard = (heard + e.key.toLowerCase()).slice(-4);
   if (heard === 'meow') { heard = ''; openDarkroom(); }
 });
+/* ---------- on-site edit, only after the sealed cookie checks out ---------- */
+function safeReturn(value) {
+  if (typeof value !== 'string') return '';
+  var path = value.trim();
+  if (path.length < 2 || path.length > 300) return '';
+  if (path.charAt(0) !== '/' || path.charAt(1) === '/') return '';
+  if (path.indexOf('\\') !== -1 || path.indexOf('..') !== -1 || path.indexOf('://') !== -1) return '';
+  if (path.indexOf('?') !== -1 || path.indexOf('#') !== -1 || path.indexOf('%') !== -1) return '';
+  if (/[\u0000-\u001f\s]/.test(path)) return '';
+  if (path === '/api/void' || path === '/api/void/') return '/api/void';
+  if (path === '/notes/' || path === '/blog/') return path;
+  if (/^\/(?:notes|blog)\/(?:[a-z0-9-]+\/)+$/.test(path)) return path;
+  return '';
+}
+
+const CONTENT_FILE = /^src\/content\/(?:blog\/[a-z0-9]+(?:-[a-z0-9]+)*\.md|docs\/notes\/[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*\.(?:md|mdx))$/;
+
+function mountOnSiteEdit() {
+  const slot = document.querySelector('[data-ob-file]');
+  if (!slot) return;
+  const path = slot.getAttribute('data-ob-file') || '';
+  if (!CONTENT_FILE.test(path) || path.includes('..')) return;
+  fetch('/api/void?check=1', { credentials: 'same-origin', cache: 'no-store' })
+    .then((res) => {
+      if (!res.ok) return;
+      const from = safeReturn(location.pathname);
+      let href = `/api/void/edit?path=${encodeURIComponent(path)}`;
+      if (from) href += `&from=${encodeURIComponent(from)}`;
+      if (location.hash === '#edit') {
+        location.replace(href);
+        return;
+      }
+      const link = document.createElement('a');
+      link.className = 'on-site-edit';
+      link.href = href;
+      link.textContent = 'Edit';
+      const home = document.querySelector('.crumb') || document.querySelector('.essay-read .by') || slot.parentElement;
+      if (home) home.appendChild(link);
+    })
+    .catch(() => {});
+}
+mountOnSiteEdit();
+
 if (darkroom && !reduced()) {
   $$('.pol', darkroom).forEach(card => {
     let drag = null;
