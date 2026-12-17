@@ -1,7 +1,7 @@
 import books from './goodreads.json';
 import { libraryFiles } from './library-files';
 
-export type ReadingStatus = 'reading' | 'read' | 'want-to-read';
+export type ReadingStatus = 'reading' | 'read';
 
 export interface LibraryBook {
   title: string;
@@ -10,7 +10,7 @@ export interface LibraryBook {
   fileUrl?: string;
 }
 
-const statuses = new Set<ReadingStatus>(['reading', 'read', 'want-to-read']);
+const statuses = new Set<ReadingStatus>(['reading', 'read']);
 
 export const library: LibraryBook[] = (books as { title: string; author?: string; status: string }[])
   .filter((book): book is { title: string; author?: string; status: ReadingStatus } => statuses.has(book.status as ReadingStatus))

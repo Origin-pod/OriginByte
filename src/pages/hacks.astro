@@ -1,85 +1,30 @@
 ---
 import IndexLayout from '../layouts/IndexLayout.astro';
 import SiteFooter from '../components/chrome/SiteFooter.astro';
-import { site } from '../data/site';
-import { apps, appGroups } from '../data/apps';
-
-const here = apps.filter((a) => a.group === 'here').length;
-const repos = apps.length - here;
+import { apps, opensLiveSite } from '../data/apps';
 ---
 
 <IndexLayout title="Lab" page="lab" description="Things I built to understand things.">
   <main class="col page" id="content">
     <div class="eyebrow" data-r>02 · The Lab</div>
     <h1 class="h1" data-r>Things I built to <em>understand</em> things.</h1>
-    <p class="lede" data-r>Thirteen apps. One runs right here on Origin Byte; the rest live in their own repos and open in a new tab. Sorted by universe.</p>
+    <p class="lede" data-r>{apps.length} apps. One runs on this site. The rest open in a new tab.</p>
 
-    <section class="feat" id="db" data-r>
-      <div class="tx">
-        <div class="eb"><span class="badge" style="background:#25c2a0;color:#04130e">runs here</span>FEB 2026 · RUST · WASM</div>
-        <h2>DB Simulator</h2>
-        <p>A visual, modular database builder. Snap engine blocks together and watch the trade-offs happen in real time.</p>
-        <dl>
-          <dt>storage</dt><dd>LSM trees, B-trees</dd>
-          <dt>concurrency</dt><dd>MVCC, 2PL</dd>
-          <dt>recovery</dt><dd>WAL, ARIES</dd>
-          <dt>built with</dt><dd>Rust, TypeScript, React, WebAssembly</dd>
-        </dl>
-        <div class="go">
-          <a class="btn mag" href={site.dbSim}>Open simulator <span class="arr">↗</span></a>
-          <a class="btn ghost mag" href={site.dbSimSource} target="_blank" rel="noopener noreferrer">Source</a>
-        </div>
-      </div>
-      <div class="viz" aria-hidden="true">
-        <svg viewBox="0 0 400 340" fill="none" stroke="#25c2a0" stroke-width="1.2" font-family="Geist Mono" font-size="10">
-          <rect x="160" y="60" width="80" height="26" rx="5"/><text x="178" y="77" fill="#9fe8d2" stroke="none">17 · 42</text>
-          <path d="M200 86L90 150M200 86V150M200 86L310 150" stroke-dasharray="3 4" opacity=".6"/>
-          <rect x="50" y="150" width="80" height="26" rx="5"/><rect x="160" y="150" width="80" height="26" rx="5"/><rect class="split" x="270" y="150" width="80" height="26" rx="5" fill="#25c2a0"/>
-          <text x="72" y="167" fill="#9fe8d2" stroke="none">5 · 11</text><text x="180" y="167" fill="#9fe8d2" stroke="none">23 · 31</text><text x="290" y="167" fill="#9fe8d2" stroke="none">48 · 60</text>
-          <g opacity=".45"><rect x="30" y="236" width="40" height="18" rx="3"/><rect x="80" y="236" width="40" height="18" rx="3"/><rect x="150" y="236" width="40" height="18" rx="3"/><rect x="200" y="236" width="40" height="18" rx="3"/><rect x="270" y="236" width="40" height="18" rx="3"/><rect x="320" y="236" width="40" height="18" rx="3"/></g>
-          <path class="wal" d="M30 290H370" stroke-dasharray="6 6" opacity=".7"/><text x="30" y="306" fill="rgba(201,243,230,.5)" stroke="none">WAL ▸ append-only</text>
-          <g class="key"><circle cx="230" cy="30" r="7" fill="#25c2a0" stroke="none"/><text x="242" y="34" fill="#9fe8d2" stroke="none">INSERT 52</text></g>
-        </svg>
-        <span class="cap">fig. an insert travelling down a B+tree, logged first</span>
-      </div>
-    </section>
-
-    <div class="ctl" data-r>
-      <div class="seg" data-filter="#apps">
-        <button aria-pressed="true" data-v="all">All</button>
-        <button data-v="here">Runs here</button>
-        <button data-v="ou">Origin Universe</button>
-        <button data-v="sq">Side quests</button>
-      </div>
-      <span class="mono muted" style="font-size:12px">{apps.length} apps · {here} here · {repos} in repos</span>
-    </div>
-
-    <div id="apps">
-      {appGroups.map((group) => {
-        const items = apps.filter((a) => a.group === group.id);
-        return (
-          <div class="grp" data-cat={group.id} data-r>
-            <h3>{group.title} <span>{group.id === 'here' ? group.hint : `${items.length} apps · ${group.hint}`}</span></h3>
-            {group.id === 'here' ? (
-              <div class="here">
-                <span class="livedot" style="margin-top:7px"></span>
-                <div><b>DB Simulator</b> is the only app served from Origin Byte today. <span class="muted">It is proxied at <span class="mono">/dbsim/</span> so the lab, the résumé and the home card all open the same place.</span></div>
-              </div>
-            ) : (
-              <div class="tiles">
-                {items.map((app) => (
-                  <a class="tile" href={app.href} target={app.external ? '_blank' : undefined} rel={app.external ? 'noopener noreferrer' : undefined}>
-                    <span class="ico" style={`background:var(--c-${app.swatch});color:var(--c-${app.swatch}-t)`} set:html={app.icon}></span>
-                    <b>{app.title}</b>
-                    <p>{app.blurb}</p>
-                    <span class="ft2">repo<span class="arr">↗</span></span>
-                  </a>
-                ))}
-              </div>
-            )}
-          </div>
-        );
-      })}
+    <div class="list apps" id="apps" data-r>
+      {apps.map((app) => (
+        <a
+          class="row"
+          id={app.group === 'here' ? 'db' : undefined}
+          href={app.href}
+          target={app.external ? '_blank' : undefined}
+          rel={app.external ? 'noopener noreferrer' : undefined}
+          data-s={`${app.title} ${app.blurb}`}
+        >
+          <span class="t">{app.title}</span>
+          <span class="d">{app.blurb}</span>
+          <span class="m">{app.group === 'here' ? 'here' : opensLiveSite(app) ? 'live' : 'repo'}</span>
+        </a>
+      ))}
     </div>
     <SiteFooter />
   </main>

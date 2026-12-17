@@ -1,57 +1,26 @@
 /**
- * Render the private shelves into an edge-function module, not into dist/.
- * The public build marks these pages as drafts, so they are not in the static site.
+ * Render the private shelves and private writings into an edge-function module, not into dist/.
+ * The public build omits those pages, so they are not in the static site or the Pagefind index.
  */
-import { readdir, readFile, writeFile, mkdir } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { marked } from 'marked';
+import { parseWriting, writingFilePath } from '../netlify/edge-functions/admin-files.js';
+import { renderArticle, renderSealedIndex } from './sealed-desk.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const NOTES = join(ROOT, 'src/content/docs/notes');
+const BLOG = join(ROOT, 'src/content/blog');
+const LAB = join(ROOT, 'src/data/lab.json');
 const OUT = join(ROOT, 'netlify/edge-functions/void.js');
 const SHELVES = ['theoretical-physics', 'quantum-computing', 'handbooks'];
 
 marked.use({ gfm: true });
 
-function frontmatter(text) {
-  const match = text.match(/^---\n([\s\S]*?)\n---\n?/);
-  const body = match ? text.slice(match[0].length) : text;
-  const title = match?.[1].match(/^title:\s*["']?(.+?)["']?\s*$/m)?.[1] ?? 'Note';
-  return { title, body };
-}
-
-function page(title, inner) {
-  return `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex, nofollow">
-<title>${title}</title>
-<style>
-  :root { color-scheme: light dark; }
-  body { margin: 0; font: 16px/1.6 "Iowan Old Style", Georgia, serif; background: #fbfbfa; color: #1c1c1a; }
-  @media (prefers-color-scheme: dark) { body { background: #0f0f0e; color: #f3f2ee; } a { color: #ff8a63; } }
-  main { max-width: 680px; margin: 0 auto; padding: 48px 20px 80px; }
-  a { color: #d63c00; }
-  h1 { font-weight: 400; letter-spacing: -0.02em; line-height: 1.15; }
-  pre { overflow: auto; padding: 12px 14px; background: #151515; color: #eee; border-radius: 10px; }
-  code { font-family: ui-monospace, monospace; font-size: 0.9em; }
-  .nav { font: 13px/1.4 ui-sans-serif, system-ui, sans-serif; margin-bottom: 28px; }
-  ul { padding-left: 1.1em; }
-</style>
-</head>
-<body>
-<main>
-${inner}
-</main>
-</body>
-</html>`;
-}
-
 function escape(value) {
-  return value.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
+  return String(value ?? '').replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
 }
 
 const pages = {};
@@ -70,30 +39,99 @@ for (const shelf of SHELVES) {
   const notes = [];
   for (const file of files.sort()) {
     const raw = await readFile(file, 'utf8');
-    const { title, body } = frontmatter(raw);
+    const parsed = parseWriting(raw);
     const rel = relative(NOTES, file).replace(/\.mdx?$/, '').replace(/\\/g, '/');
     const href = `/notes/${rel.endsWith('/index') || rel === 'index' ? rel.replace(/\/?index$/, '') : rel}/`.replace(/\/{2,}/g, '/');
-    const html = page(
-      escape(title),
-      `<p class="nav"><a href="/api/void">Sealed shelves</a></p><h1>${escape(title)}</h1>${marked.parse(body)}`,
+    const html = renderArticle(
+      parsed.title || 'Note',
+      `<p class="nav"><a href="/api/void">Sealed shelves</a></p><h1>${escape(parsed.title || 'Note')}</h1>${marked.parse(parsed.body)}`,
     );
     pages[href] = html;
-    notes.push({ href, title });
+    notes.push({ href, title: parsed.title || 'Note' });
   }
   byShelf.set(shelf, notes);
 }
 
-const indexItems = SHELVES.map((shelf) => {
+const shelfHtml = SHELVES.map((shelf) => {
   const notes = byShelf.get(shelf) ?? [];
   const links = notes.map((note) => `<li><a href="${note.href}">${escape(note.title)}</a></li>`).join('');
-  return `<h2>${escape(shelf.replace(/-/g, ' '))}</h2><ul>${links}</ul>`;
+  return `<h2>${escape(shelf.replace(/-/g, ' '))}</h2><ul class="notes">${links}</ul>`;
 }).join('');
 
-pages['/api/void'] = page('Sealed', `<p class="nav"><a href="/">← index</a></p><h1>Sealed shelves</h1>${indexItems}`);
+const writingNames = (await readdir(BLOG)).filter((name) => !name.startsWith('.')).sort();
+const writings = [];
+for (const name of writingNames) {
+  if (!name.endsWith('.md')) throw new Error(`Unexpected file in src/content/blog: ${name}`);
+  const slug = name.slice(0, -3);
+  if (!writingFilePath(slug)) throw new Error(`Blog filename is not a safe slug: ${name}`);
+  const parsed = parseWriting(await readFile(join(BLOG, name), 'utf8'));
+  writings.push({
+    slug,
+    href: `/blog/${slug}/`,
+    title: parsed.title || slug,
+    date: parsed.date,
+    description: parsed.description,
+    private: parsed.private,
+    body: parsed.body,
+    extra: parsed.extra,
+  });
+}
+writings.sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.slug.localeCompare(a.slug));
 
-const marker = /\/\* BEGIN_PAGES \*\/[\s\S]*?\/\* END_PAGES \*\//;
+for (const post of writings) {
+  if (!post.private) continue;
+  pages[post.href] = renderArticle(
+    post.title,
+    `<p class="nav"><a href="/api/void">Sealed shelves</a></p><p class="kicker">Private</p><h1>${escape(post.title)}</h1>${marked.parse(post.body)}`,
+  );
+}
+
+const lab = JSON.parse(await readFile(LAB, 'utf8'));
+if (!Array.isArray(lab)) throw new Error('src/data/lab.json must be a list');
+
+pages['/api/void'] = await renderSealedIndex({ shelfHtml, writings, lab });
+
+async function treeHas(dir, needle) {
+  if (!existsSync(dir)) return false;
+  const bytes = Buffer.from(needle);
+  const walk = async (folder) => {
+    for (const entry of await readdir(folder, { withFileTypes: true })) {
+      const full = join(folder, entry.name);
+      if (entry.isDirectory()) {
+        if (await walk(full)) return true;
+      } else if ((await readFile(full)).includes(bytes)) return true;
+    }
+    return false;
+  };
+  return walk(dir);
+}
+
+const distBlog = join(ROOT, 'dist/blog');
+if (existsSync(distBlog)) {
+  const pagefind = join(ROOT, 'dist/pagefind');
+  if (!existsSync(pagefind)) throw new Error('Pagefind index is missing from dist/');
+  for (const post of writings) {
+    const file = join(distBlog, post.slug, 'index.html');
+    const published = existsSync(file);
+    if (post.private && published) throw new Error(`Private writing leaked into dist: ${post.slug}`);
+    if (!post.private && !published) throw new Error(`Public writing missing from dist: ${post.slug}`);
+    if (post.private && (await treeHas(pagefind, `/blog/${post.slug}`))) {
+      throw new Error(`Private writing leaked into Pagefind: ${post.slug}`);
+    }
+  }
+  const index = await readFile(join(distBlog, 'index.html'), 'utf8');
+  for (const post of writings) {
+    if (post.private && index.includes(post.slug)) {
+      throw new Error(`Private writing linked from the public blog index: ${post.slug}`);
+    }
+  }
+}
+
 const current = await readFile(OUT, 'utf8');
-if (!marker.test(current)) throw new Error('void.js is missing the pages marker');
-const next = current.replace(marker, `/* BEGIN_PAGES */ ${JSON.stringify(pages)} /* END_PAGES */`);
+const markerStart = current.indexOf('/* BEGIN_PAGES */');
+const markerEnd = current.lastIndexOf('/* END_PAGES */');
+if (markerStart < 0 || markerEnd < markerStart) throw new Error('void.js is missing the pages marker');
+const next = `${current.slice(0, markerStart)}/* BEGIN_PAGES */ ${JSON.stringify(pages)} /* END_PAGES */${current.slice(markerEnd + '/* END_PAGES */'.length)}`;
 await writeFile(OUT, next);
-console.log(`private pages: ${Object.keys(pages).length}`);
+const privateCount = writings.filter((post) => post.private).length;
+console.log(`private pages: ${Object.keys(pages).length} (${privateCount} private writings)`);

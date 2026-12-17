@@ -23,14 +23,35 @@ function privateDocsLoader() {
   };
 }
 
+/**
+ * Private writings are omitted from the collection, so production does not emit their
+ * pages or Pagefind entries. The sealed build renders them into the void edge function.
+ */
+function publicBlogLoader() {
+  const base = glob({ pattern: '**/*.md', base: './src/content/blog' });
+  return {
+    name: 'originbyte-blog',
+    load: async (context: Parameters<NonNullable<ReturnType<typeof glob>['load']>>[0]) => {
+      await base.load!(context);
+      for (const id of context.store.keys()) {
+        const entry = context.store.get(id);
+        const data = entry?.data as { private?: boolean } | undefined;
+        if (data?.private === true) context.store.delete(id);
+      }
+    },
+  };
+}
+
 export const collections = {
   docs: defineCollection({ loader: privateDocsLoader(), schema: docsSchema() }),
   blog: defineCollection({
-    loader: glob({ pattern: '**/*.md', base: './src/content/blog' }),
+    loader: publicBlogLoader(),
     schema: z.object({
       title: z.string(),
       description: z.string().optional(),
       date: z.coerce.date().optional(),
+      /** Omitted or false stays on /blog/. True is sealed with the private shelves. */
+      private: z.boolean().optional().default(false),
     }),
   }),
 };
