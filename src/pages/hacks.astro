@@ -2,17 +2,18 @@
 import IndexLayout from '../layouts/IndexLayout.astro';
 import SiteFooter from '../components/chrome/SiteFooter.astro';
 import { site } from '../data/site';
-import { apps, appGroups } from '../data/apps';
+import { apps, appGroups, opensLiveSite } from '../data/apps';
 
 const here = apps.filter((a) => a.group === 'here').length;
-const repos = apps.length - here;
+const live = apps.filter((a) => opensLiveSite(a)).length;
+const repos = apps.length - here - live;
 ---
 
 <IndexLayout title="Lab" page="lab" description="Things I built to understand things.">
   <main class="col page" id="content">
     <div class="eyebrow" data-r>02 · The Lab</div>
     <h1 class="h1" data-r>Things I built to <em>understand</em> things.</h1>
-    <p class="lede" data-r>Thirteen apps. One runs right here on Origin Byte; the rest live in their own repos and open in a new tab. Sorted by universe.</p>
+    <p class="lede" data-r>{apps.length} apps. One runs right here on Origin Byte; the rest open in a new tab. Sorted by universe.</p>
 
     <section class="feat" id="db" data-r>
       <div class="tx">
@@ -51,7 +52,7 @@ const repos = apps.length - here;
         <button data-v="ou">Origin Universe</button>
         <button data-v="sq">Side quests</button>
       </div>
-      <span class="mono muted" style="font-size:12px">{apps.length} apps · {here} here · {repos} in repos</span>
+      <span class="mono muted" style="font-size:12px">{apps.length} apps · {here} here · {live} live · {repos} in repos</span>
     </div>
 
     <div id="apps">
@@ -72,7 +73,7 @@ const repos = apps.length - here;
                     <span class="ico" style={`background:var(--c-${app.swatch});color:var(--c-${app.swatch}-t)`} set:html={app.icon}></span>
                     <b>{app.title}</b>
                     <p>{app.blurb}</p>
-                    <span class="ft2">repo<span class="arr">↗</span></span>
+                    <span class="ft2">{opensLiveSite(app) ? 'live' : 'repo'}<span class="arr">↗</span></span>
                   </a>
                 ))}
               </div>

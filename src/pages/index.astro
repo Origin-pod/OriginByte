@@ -2,7 +2,7 @@
 import { getCollection } from 'astro:content';
 import IndexLayout from '../layouts/IndexLayout.astro';
 import SiteFooter from '../components/chrome/SiteFooter.astro';
-import { apps } from '../data/apps';
+import { apps, opensLiveSite } from '../data/apps';
 import { library } from '../data/library';
 import { isPrivateShelf } from '../data/private';
 import { homeShelves, shelfMeta } from '../data/shelves';
@@ -24,7 +24,7 @@ const homePosts = ['2025-07-02-from-html-to-pixel', '2025-07-06-cpu-parallel-ren
   .map((id) => posts.find((p) => p.post.id === id))
   .filter((p) => p != null);
 
-const homeApps = ['DB Simulator', 'OriginBrain', 'OriginCodeIDE', 'CanvasGPT', 'RSVP-Reader']
+const homeApps = ['DB Simulator', 'OriginBrain', 'Party World', 'CanvasGPT', 'RSVP-Reader']
   .map((title) => apps.find((a) => a.title === title))
   .filter((a) => a != null);
 
@@ -106,7 +106,7 @@ const fmt = (date?: Date) =>
             <span class="t">{app.title}</span>
             <span class="d">{app.title === 'DB Simulator' ? 'Build a database from parts: LSM and B-trees, MVCC or 2PL, WAL with ARIES' : app.group === 'ou' ? 'Origin Universe' : 'Side quest'}</span>
             {app.group === 'here' && <span class="badge live">runs here</span>}
-            <span class="m">{app.group === 'here' ? 'Feb 26' : 'repo'}</span>
+            <span class="m">{app.group === 'here' ? 'Feb 26' : opensLiveSite(app) ? 'live' : 'repo'}</span>
           </a>
         ))}
       </div>

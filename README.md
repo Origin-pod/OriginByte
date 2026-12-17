@@ -43,13 +43,13 @@ The sample note `/notes/databases/b-trees-vs-lsm/` includes the write-ratio slid
 
 ## Add an app
 
-Edit `src/data/apps.ts`. `group: 'here'` is for apps served by this site. Everything else is `ou` (Origin Universe) or `sq` (side quest) and should link to its own repository. Blurbs copied from the mockup are marked `blurbPlaceholder: true`.
+Edit `src/data/apps.ts`. `group: 'here'` is for apps served by this site. Everything else is `ou` (Origin Universe) or `sq` (side quest). Link a live site when the project has one; otherwise link its repository. Blurbs copied from the mockup are marked `blurbPlaceholder: true`.
 
 The DB Simulator has one canonical URL: `/dbsim/`. `public/_redirects` proxies that path to `https://origin-pod.github.io/Origin-DB-Simulator/`. The source repository stays `https://github.com/Origin-pod/Origin-DB-Simulator`.
 
 ## Add a book
 
-The library is built from Goodreads user `166403141`. `scripts/sync-goodreads.mjs` runs before `astro build`. It tries `https://www.goodreads.com/review/list_rss/166403141?shelf=currently-reading|read|to-read` and, if that feed is empty, the public shelf widget. If both fail, `src/data/goodreads.json` is left as it is, so the build still succeeds. A Netlify rebuild refreshes the list: in the Netlify UI, open Deploys and choose Trigger deploy, or call a build hook if one is configured for the site.
+The library is built from Goodreads user `166403141`. `scripts/sync-goodreads.mjs` runs before `astro build`. It tries `https://www.goodreads.com/review/list_rss/166403141?shelf=currently-reading|read` and, if that feed is empty, the public shelf widget. The to-read shelf is not synced or shown. If both fail, `src/data/goodreads.json` is left as it is, so the build still succeeds. A Netlify rebuild refreshes the list: in the Netlify UI, open Deploys and choose Trigger deploy, or call a build hook if one is configured for the site.
 
 Optional PDFs are `fileUrl`s in `src/data/library-files.ts`, keyed by the exact Goodreads title. The page groups by status only. There is no progress and no per-book page.
 

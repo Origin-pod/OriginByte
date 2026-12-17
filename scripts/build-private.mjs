@@ -9,6 +9,7 @@ import { marked } from 'marked';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const NOTES = join(ROOT, 'src/content/docs/notes');
+const BLOG = join(ROOT, 'src/content/blog');
 const OUT = join(ROOT, 'netlify/edge-functions/void.js');
 const SHELVES = ['theoretical-physics', 'quantum-computing', 'handbooks'];
 
@@ -89,7 +90,22 @@ const indexItems = SHELVES.map((shelf) => {
   return `<h2>${escape(shelf.replace(/-/g, ' '))}</h2><ul>${links}</ul>`;
 }).join('');
 
-pages['/api/void'] = page('Sealed', `<p class="nav"><a href="/">← index</a></p><h1>Sealed shelves</h1>${indexItems}`);
+const writingFiles = (await readdir(BLOG)).filter((name) => /\.mdx?$/.test(name)).sort().reverse();
+const writings = [];
+for (const name of writingFiles) {
+  const raw = await readFile(join(BLOG, name), 'utf8');
+  const { title } = frontmatter(raw);
+  const slug = name.replace(/\.mdx?$/, '');
+  writings.push({ href: `/blog/${slug}/`, title });
+}
+const writingItems = `<h2>writings</h2><ul>${writings
+  .map((post) => `<li><a href="${post.href}">${escape(post.title)}</a></li>`)
+  .join('')}</ul>`;
+
+pages['/api/void'] = page(
+  'Sealed',
+  `<p class="nav"><a href="/">← index</a></p><h1>Sealed shelves</h1>${indexItems}${writingItems}`,
+);
 
 const marker = /\/\* BEGIN_PAGES \*\/[\s\S]*?\/\* END_PAGES \*\//;
 const current = await readFile(OUT, 'utf8');

@@ -13,7 +13,6 @@ const UA = 'OriginByte-build';
 const SHELVES = [
   ['currently-reading', 'reading'],
   ['read', 'read'],
-  ['to-read', 'want-to-read'],
 ];
 
 const decode = (value) =>
