@@ -43,7 +43,7 @@ The sample note `/notes/databases/b-trees-vs-lsm/` includes the write-ratio slid
 
 ## Add an app
 
-Edit `src/data/apps.ts`. `group: 'here'` is the app served by this site. Other apps are external: link a live site when the project has one, otherwise its repository. The Lab lists them in one grid, without category filters. Blurbs copied from the mockup are marked `blurbPlaceholder: true`.
+Edit `src/data/lab.json`, or add the link from the sealed shelves. `group: 'here'` is the app served by this site. Other apps are external: link a live site when the project has one, otherwise its repository. `src/data/apps.ts` maps each entry's icon. The Lab is one list, without category filters. Blurbs copied from the mockup are marked `blurbPlaceholder: true`.
 
 The DB Simulator has one canonical URL: `/dbsim/`. `public/_redirects` proxies that path to `https://origin-pod.github.io/Origin-DB-Simulator/`. The source repository stays `https://github.com/Origin-pod/Origin-DB-Simulator`.
 
@@ -70,3 +70,5 @@ The PDF that used to live at `docs/Random Explorations/UBI/Tell me with web rese
 ## The Void
 
 `/enter-the-void/` posts the word to `/api/void`. The edge function compares it with `VOID_PASSWORD` and sets an httpOnly cookie. The private HTML is not in `dist/`. The plaintext passphrase is not in the repo.
+
+A writing with `private: true` in its frontmatter is sealed the same way: it is left out of `/blog/`, `dist/`, and Pagefind, and it is served at `/blog/<slug>/` only when that cookie checks out. The sealed shelves list every writing, with a Public or Private mark, and hold the editor for new and existing Markdown files plus the Lab links. Those controls are part of the authenticated page, not a public script. Saving commits to `Origin-pod/OriginByte` through `/api/void-admin`, which reads `GITHUB_TOKEN` on the server (Contents: Read and write). Set that variable in the Netlify environment. `GITHUB_BRANCH` defaults to `master`.

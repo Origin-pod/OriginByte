@@ -2,10 +2,10 @@
 import { getCollection } from 'astro:content';
 import IndexLayout from '../../layouts/IndexLayout.astro';
 import WritingDesk from '../../components/WritingDesk.astro';
-import { writingMeta } from '../../data/writing';
+import { isPublicWriting, writingMeta } from '../../data/writing';
 
 export async function getStaticPaths() {
-  const posts = await getCollection('blog');
+  const posts = (await getCollection('blog')).filter(isPublicWriting);
   return posts.map((post) => ({
     params: { slug: post.id },
     props: { post },

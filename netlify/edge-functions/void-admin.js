@@ -1,0 +1,258 @@
+/**
+ * Admin API for the sealed shelves. Every route 404s until the ob-void cookie checks out.
+ * GITHUB_TOKEN stays on the server.
+ */
+import { requireAdmin } from './void-auth.js';
+import {
+  LAB_PATH,
+  buildWritingMarkdown,
+  formatLab,
+  isAllowedWritePath,
+  parseWriting,
+  sanitizeLabEntries,
+  writingFilePath,
+} from './admin-files.js';
+
+const REPO = 'Origin-pod/OriginByte';
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      'content-type': 'application/json; charset=utf-8',
+      'cache-control': 'no-store',
+      'x-robots-tag': 'noindex, nofollow',
+    },
+  });
+}
+
+function branchName() {
+  const name = Netlify.env.get('GITHUB_BRANCH') || 'master';
+  if (!/^[A-Za-z0-9._/-]{1,120}$/.test(name)) return null;
+  if (name.includes('..') || name.startsWith('/') || name.endsWith('/') || name.includes('//')) return null;
+  return name;
+}
+
+function encodeRepoPath(path) {
+  return path.split('/').map((part) => encodeURIComponent(part)).join('/');
+}
+
+function encodeBase64(text) {
+  const bytes = new TextEncoder().encode(text);
+  let binary = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+function decodeBase64(value) {
+  const binary = atob(String(value).replace(/\s/g, ''));
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+
+function safeGithubMessage(status, message) {
+  const text = String(message || '')
+    .replace(/ghp_[A-Za-z0-9]+/g, '')
+    .replace(/github_pat_[A-Za-z0-9_]+/g, '')
+    .slice(0, 180);
+  if (status === 401 || status === 403) {
+    return 'GitHub rejected GITHUB_TOKEN. It needs Contents: Read and write on Origin-pod/OriginByte.';
+  }
+  if (/identical/i.test(text)) return 'identical';
+  if (status === 409) return 'That file changed on GitHub. Open it again, then save.';
+  if (status === 404) return 'GitHub could not find that file on the configured branch.';
+  return text || 'GitHub returned an error.';
+}
+
+function commitUrl(data) {
+  const url = data?.commit?.html_url || '';
+  if (/^https:\/\/github\.com\/Origin-pod\/OriginByte\/commit\/[0-9a-f]{7,40}$/.test(url)) return url;
+  const sha = data?.commit?.sha || '';
+  if (/^[0-9a-f]{40}$/.test(sha)) return `https://github.com/${REPO}/commit/${sha}`;
+  return '';
+}
+
+async function github(token, path, init = {}) {
+  const headers = new Headers(init.headers || {});
+  headers.set('Authorization', `Bearer ${token}`);
+  headers.set('Accept', 'application/vnd.github+json');
+  headers.set('X-GitHub-Api-Version', '2022-11-28');
+  headers.set('User-Agent', 'originbyte-void-admin');
+  return fetch(`https://api.github.com${path}`, { ...init, headers, redirect: 'manual' });
+}
+
+async function readRepoFile(token, branch, path) {
+  if (!isAllowedWritePath(path)) throw new Error('That path is not editable.');
+  const res = await github(
+    token,
+    `/repos/${REPO}/contents/${encodeRepoPath(path)}?ref=${encodeURIComponent(branch)}`,
+  );
+  if (res.status === 301 || res.status === 302) throw new Error('GitHub redirected the contents request.');
+  if (res.status === 404) return null;
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(safeGithubMessage(res.status, data.message));
+  if (!data || data.type !== 'file' || typeof data.content !== 'string' || typeof data.sha !== 'string') {
+    throw new Error('GitHub returned an unexpected file response.');
+  }
+  return { sha: data.sha, text: decodeBase64(data.content) };
+}
+
+async function writeRepoFile(token, branch, path, text, sha, message) {
+  if (!isAllowedWritePath(path)) throw new Error('That path is not editable.');
+  const body = {
+    message: String(message).slice(0, 120),
+    content: encodeBase64(text),
+    branch,
+  };
+  if (sha) body.sha = sha;
+  const res = await github(token, `/repos/${REPO}/contents/${encodeRepoPath(path)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (res.status === 301 || res.status === 302) throw new Error('GitHub redirected the contents request.');
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const message = safeGithubMessage(res.status, data.message);
+    if (message === 'identical') return { unchanged: true, url: '', sha: sha || '' };
+    throw new Error(message);
+  }
+  return { unchanged: false, url: commitUrl(data), sha: data.commit?.sha || '' };
+}
+
+function missingToken() {
+  return json(
+    {
+      error:
+        'GITHUB_TOKEN is not set. Add GITHUB_TOKEN in the Netlify env vars (a fine-grained personal access token with Contents: Read and write on Origin-pod/OriginByte).',
+    },
+    503,
+  );
+}
+
+async function readJson(request) {
+  const text = await request.text();
+  if (text.length > 400_000) return { error: 'That request is too large.' };
+  try {
+    const value = JSON.parse(text);
+    if (!value || typeof value !== 'object') return { error: 'Send a JSON object.' };
+    return { value };
+  } catch {
+    return { error: 'Send a JSON body.' };
+  }
+}
+
+async function getWriting(token, branch, url) {
+  const slug = url.searchParams.get('slug') || '';
+  const path = writingFilePath(slug);
+  if (!path) return json({ error: 'Slug must be lowercase letters, numbers, and hyphens.' }, 400);
+  const file = await readRepoFile(token, branch, path);
+  if (!file) return json({ error: 'That writing is not on the branch yet.' }, 404);
+  const parsed = parseWriting(file.text);
+  return json({ slug, ...parsed });
+}
+
+async function putWriting(token, branch, request) {
+  const body = await readJson(request);
+  if (body.error) return json({ error: body.error }, 400);
+  const slug = body.value.slug;
+  const path = writingFilePath(slug);
+  if (!path) return json({ error: 'Slug must be lowercase letters, numbers, and hyphens.' }, 400);
+  const markdown = buildWritingMarkdown(body.value);
+  if (markdown.error) return json({ error: markdown.error }, 400);
+  const existing = await readRepoFile(token, branch, path);
+  const create = body.value.create === true;
+  if (create && existing) return json({ error: 'A writing with that slug already exists.' }, 409);
+  if (!create && !existing) return json({ error: 'That writing does not exist yet.' }, 404);
+  const title = String(body.value.title || 'writing').replace(/[\r\n]/g, ' ').slice(0, 72);
+  const result = await writeRepoFile(
+    token,
+    branch,
+    path,
+    markdown.text,
+    existing?.sha,
+    `${create ? 'Add writing' : 'Update writing'}: ${title}`,
+  );
+  return json({ ok: true, path, commitUrl: result.url, commitSha: result.sha, unchanged: result.unchanged });
+}
+
+async function getLab(token, branch) {
+  const file = await readRepoFile(token, branch, LAB_PATH);
+  if (!file) return json({ error: 'src/data/lab.json is not on the branch yet.' }, 404);
+  let entries;
+  try {
+    entries = JSON.parse(file.text);
+  } catch {
+    return json({ error: 'src/data/lab.json is not valid JSON.' }, 500);
+  }
+  if (!Array.isArray(entries)) return json({ error: 'src/data/lab.json must be a list.' }, 500);
+  return json({ entries });
+}
+
+async function putLab(token, branch, request) {
+  const body = await readJson(request);
+  if (body.error) return json({ error: body.error }, 400);
+  const cleaned = sanitizeLabEntries(body.value.entries);
+  if (cleaned.error) return json({ error: cleaned.error }, 400);
+  const existing = await readRepoFile(token, branch, LAB_PATH);
+  const result = await writeRepoFile(
+    token,
+    branch,
+    LAB_PATH,
+    formatLab(cleaned.entries),
+    existing?.sha,
+    'Update lab links',
+  );
+  return json({
+    ok: true,
+    path: LAB_PATH,
+    commitUrl: result.url,
+    commitSha: result.sha,
+    unchanged: result.unchanged,
+    entries: cleaned.entries,
+  });
+}
+
+async function route(request) {
+  const token = Netlify.env.get('GITHUB_TOKEN') || '';
+  if (!token) return missingToken();
+  const branch = branchName();
+  if (!branch) return json({ error: 'GITHUB_BRANCH is not a valid branch name.' }, 500);
+
+  const url = new URL(request.url);
+  const pathname = url.pathname.replace(/\/$/, '');
+  if (pathname === '/api/void-admin/writing' && request.method === 'GET') return getWriting(token, branch, url);
+  if (pathname === '/api/void-admin/writing' && request.method === 'PUT') return putWriting(token, branch, request);
+  if (pathname === '/api/void-admin/lab' && request.method === 'GET') return getLab(token, branch);
+  if (pathname === '/api/void-admin/lab' && request.method === 'PUT') return putLab(token, branch, request);
+  if (
+    (pathname === '/api/void-admin/writing' || pathname === '/api/void-admin/lab') &&
+    request.method !== 'GET' &&
+    request.method !== 'PUT'
+  ) {
+    return json({ error: 'Use GET or PUT.' }, 405);
+  }
+  return new Response('Not found', {
+    status: 404,
+    headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
+  });
+}
+
+export default async (request, context) => {
+  const denied = await requireAdmin(context);
+  if (denied) return denied;
+  try {
+    return await route(request);
+  } catch (error) {
+    const message = error && error.message ? String(error.message) : 'The admin API failed.';
+    return json({ error: message.slice(0, 240) }, 500);
+  }
+};
+
+export const config = {
+  path: ['/api/void-admin/writing', '/api/void-admin/lab'],
+};

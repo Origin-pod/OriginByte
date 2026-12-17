@@ -1,0 +1,139 @@
+[
+  {
+    "title": "DB Simulator",
+    "blurb": "A visual, modular database builder. Snap engine blocks together and watch the trade-offs.",
+    "blurbPlaceholder": true,
+    "href": "/dbsim/",
+    "external": false,
+    "group": "here",
+    "swatch": "moss",
+    "icon": "nodes"
+  },
+  {
+    "title": "OriginBrain",
+    "blurb": "A second brain of linked notes.",
+    "blurbPlaceholder": true,
+    "href": "https://github.com/Origin-pod/OriginBrain",
+    "external": true,
+    "group": "ou",
+    "swatch": "lilac",
+    "icon": "brain"
+  },
+  {
+    "title": "OriginSublime",
+    "blurb": "An editor, rebuilt for fun.",
+    "blurbPlaceholder": true,
+    "href": "https://github.com/Origin-pod/OriginSublime",
+    "external": true,
+    "group": "ou",
+    "swatch": "verm",
+    "icon": "lines"
+  },
+  {
+    "title": "OriginSteward",
+    "blurb": "Keeps the other apps tidy.",
+    "blurbPlaceholder": true,
+    "href": "https://github.com/Origin-pod/OriginSteward",
+    "external": true,
+    "group": "ou",
+    "swatch": "sand",
+    "icon": "shield"
+  },
+  {
+    "title": "OriginArt",
+    "blurb": "Generative sketches.",
+    "blurbPlaceholder": true,
+    "href": "https://github.com/Origin-pod/OriginArt",
+    "external": true,
+    "group": "ou",
+    "swatch": "rose",
+    "icon": "art"
+  },
+  {
+    "title": "Party World",
+    "blurb": "Free party games for one phone. Works offline once loaded. No sign-up, no app.",
+    "href": "https://partygame.world",
+    "external": true,
+    "group": "sq",
+    "swatch": "verm",
+    "icon": "die"
+  },
+  {
+    "title": "Viz-Wizard",
+    "blurb": "Understand any repository in 30 seconds. A 3D view of the architecture.",
+    "href": "https://viz-wizard.pages.dev",
+    "external": true,
+    "group": "sq",
+    "swatch": "blue",
+    "icon": "cube"
+  },
+  {
+    "title": "Ponder Monkey",
+    "blurb": "Tech and business, decoded. Short breakdowns you can watch, then try.",
+    "href": "https://pondermonkey.pages.dev",
+    "external": true,
+    "group": "sq",
+    "swatch": "sand",
+    "icon": "book"
+  },
+  {
+    "title": "CanvasGPT",
+    "blurb": "Sketch on a canvas, ask a model.",
+    "blurbPlaceholder": true,
+    "href": "https://canvasgpt.pages.dev/",
+    "external": true,
+    "group": "sq",
+    "swatch": "cream",
+    "icon": "chart"
+  },
+  {
+    "title": "Parseltongue",
+    "blurb": "A tiny language that hisses.",
+    "blurbPlaceholder": true,
+    "href": "https://github.com/that-in-rust/parseltongue",
+    "external": true,
+    "group": "sq",
+    "swatch": "moss",
+    "icon": "wave"
+  },
+  {
+    "title": "Blr-CherryBlossom",
+    "blurb": "Bengaluru in pink season.",
+    "blurbPlaceholder": true,
+    "href": "https://blr-cherryblossom.pages.dev",
+    "external": true,
+    "group": "sq",
+    "swatch": "rose",
+    "icon": "bloom"
+  },
+  {
+    "title": "RSVP-Reader",
+    "blurb": "Read one word at a time, fast.",
+    "blurbPlaceholder": true,
+    "href": "https://rv-reader.pages.dev/",
+    "external": true,
+    "group": "sq",
+    "swatch": "black",
+    "icon": "plus"
+  },
+  {
+    "title": "Vanish",
+    "blurb": "Messages that disappear.",
+    "blurbPlaceholder": true,
+    "href": "https://github.com/happycoder0011/Vanish",
+    "external": true,
+    "group": "sq",
+    "swatch": "lilac",
+    "icon": "dash"
+  },
+  {
+    "title": "Twitter Bookmarks 2.0",
+    "blurb": "Bookmarks you can actually find.",
+    "blurbPlaceholder": true,
+    "href": "https://github.com/happycoder0011/Twitter-Bookmark-2.0",
+    "external": true,
+    "group": "sq",
+    "swatch": "blue",
+    "icon": "bookmark"
+  }
+]

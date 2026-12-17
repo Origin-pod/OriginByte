@@ -69,6 +69,10 @@ export function estimateMinutes(markdown: string): number {
   return Math.max(1, Math.round(words / 220));
 }
 
+export function isPublicWriting<T extends { data: { private?: boolean } }>(post: T): boolean {
+  return post.data.private !== true;
+}
+
 export function newestFirst<T extends { data: { date?: Date } }>(posts: T[]): T[] {
   return [...posts].sort(
     (a, b) => (b.data.date ? +new Date(b.data.date) : 0) - (a.data.date ? +new Date(a.data.date) : 0),

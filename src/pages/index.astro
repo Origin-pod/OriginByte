@@ -6,13 +6,14 @@ import { apps, opensLiveSite } from '../data/apps';
 import { library } from '../data/library';
 import { isPrivateShelf } from '../data/private';
 import { homeShelves, shelfMeta } from '../data/shelves';
-import { writingMeta } from '../data/writing';
+import { isPublicWriting, writingMeta } from '../data/writing';
 
 const publicShelves = homeShelves.filter((id) => !isPrivateShelf(id));
 const readingBooks = library.filter((book) => book.status === 'reading');
 const readingLine = readingBooks.map((book) => book.title).join(', ');
 
 const posts = (await getCollection('blog'))
+  .filter(isPublicWriting)
   .map((post) => ({ post, meta: writingMeta[post.id] }))
   .filter((p) => p.meta)
   .sort((a, b) => {

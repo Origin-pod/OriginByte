@@ -2,7 +2,7 @@
 import { getCollection, render, type CollectionEntry } from 'astro:content';
 import SiteFooter from './chrome/SiteFooter.astro';
 import StageExplorer from './StageExplorer.astro';
-import { estimateMinutes, newestFirst, writingMeta } from '../data/writing';
+import { estimateMinutes, isPublicWriting, newestFirst, writingMeta } from '../data/writing';
 
 interface Props {
   post: CollectionEntry<'blog'>;
@@ -10,7 +10,7 @@ interface Props {
 
 const { post } = Astro.props;
 const { Content } = await render(post);
-const posts = newestFirst(await getCollection('blog'));
+const posts = newestFirst((await getCollection('blog')).filter(isPublicWriting));
 const meta = writingMeta[post.id];
 const date = post.data.date ? new Date(post.data.date) : undefined;
 const minutes = estimateMinutes(post.body ?? '');
