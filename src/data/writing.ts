@@ -68,3 +68,9 @@ export function estimateMinutes(markdown: string): number {
   const words = markdown.trim().split(/\s+/).filter(Boolean).length;
   return Math.max(1, Math.round(words / 220));
 }
+
+export function newestFirst<T extends { data: { date?: Date } }>(posts: T[]): T[] {
+  return [...posts].sort(
+    (a, b) => (b.data.date ? +new Date(b.data.date) : 0) - (a.data.date ? +new Date(a.data.date) : 0),
+  );
+}

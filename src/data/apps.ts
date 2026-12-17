@@ -176,9 +176,3 @@ export const apps: LabApp[] = [
     icon: I.bookmark,
   },
 ];
-
-export const appGroups: { id: AppGroup; title: string; hint: string }[] = [
-  { id: 'here', title: 'Runs on this site', hint: '/dbsim' },
-  { id: 'ou', title: 'Origin Universe', hint: 'own repos' },
-  { id: 'sq', title: 'Side quests', hint: 'live sites and repos' },
-];

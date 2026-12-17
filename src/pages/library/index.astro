@@ -18,23 +18,18 @@ const labelOf = (book: (typeof library)[number]) => (book.author ? `${book.title
     <header class="ph" data-r>
       <div class="eyebrow">05 — Library</div>
       <h1>The library.</h1>
-      <p class="lede">Titles and authors, grouped by what is in progress and what is finished. Pulled from Goodreads when the site builds.</p>
+      <p class="lede">Titles and authors. Pulled from Goodreads when the site builds.</p>
     </header>
     <p class="note" data-r><a href={GOODREADS_URL} target="_blank" rel="noopener noreferrer">on Goodreads <span class="arr">↗</span></a></p>
 
     <div class="search" data-r>
       <label class="sbox">⌕<input data-search placeholder="Search the shelf" aria-label="Search the shelf"><span class="kbd">/</span></label>
     </div>
-    <div class="chips" data-filter="#shelf" data-r>
-      <button aria-pressed="true" data-v="all">All <span class="n">{library.length}</span></button>
-      <button data-v="reading">Reading <span class="n">{byStatus('reading').length}</span></button>
-      <button data-v="read">Read <span class="n">{byStatus('read').length}</span></button>
-    </div>
     <p class="empty">Nothing on the shelf matches “<b></b>”.</p>
 
     <div id="shelf">
       {shown.map((group) => (
-        <section data-cat={group.id} data-sec data-r>
+        <section data-sec data-r>
           <div class="sh"><h2>{group.label}</h2><span class="muted mono">{byStatus(group.id).length}</span></div>
           <div class="list reads">
             {byStatus(group.id).map((book) => {

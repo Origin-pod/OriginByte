@@ -78,14 +78,6 @@ const fmt = (date?: Date) =>
     <div class="search" data-r>
       <label class="sbox">⌕<input data-search placeholder="Search apps, notes, books" aria-label="Search"><span class="kbd">/</span></label>
     </div>
-    <div class="seg ctrl" id="homeseg" data-r>
-      <button aria-pressed="true" data-v="all">All</button>
-      <button data-v="work">Work</button>
-      <button data-v="lab">Lab</button>
-      <button data-v="notes">Notes</button>
-      <button data-v="writing">Writing</button>
-      <button data-v="library">Library</button>
-    </div>
     <p class="empty">Nothing matches “<b></b>”. Try <i>rust</i>, <i>agents</i> or <i>pixel</i>.</p>
 
     <section data-sec="work" class="work" data-r>
@@ -104,7 +96,7 @@ const fmt = (date?: Date) =>
         {homeApps.map((app) => (
           <a class="row" href={app.group === 'here' ? '/hacks/#db' : '/hacks/'} data-s={`${app.title} ${app.blurb}`}>
             <span class="t">{app.title}</span>
-            <span class="d">{app.title === 'DB Simulator' ? 'Build a database from parts: LSM and B-trees, MVCC or 2PL, WAL with ARIES' : app.group === 'ou' ? 'Origin Universe' : 'Side quest'}</span>
+            <span class="d">{app.title === 'DB Simulator' ? 'Build a database from parts: LSM and B-trees, MVCC or 2PL, WAL with ARIES' : app.blurb}</span>
             {app.group === 'here' && <span class="badge live">runs here</span>}
             <span class="m">{app.group === 'here' ? 'Feb 26' : opensLiveSite(app) ? 'live' : 'repo'}</span>
           </a>

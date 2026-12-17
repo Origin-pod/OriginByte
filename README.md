@@ -43,7 +43,7 @@ The sample note `/notes/databases/b-trees-vs-lsm/` includes the write-ratio slid
 
 ## Add an app
 
-Edit `src/data/apps.ts`. `group: 'here'` is for apps served by this site. Everything else is `ou` (Origin Universe) or `sq` (side quest). Link a live site when the project has one; otherwise link its repository. Blurbs copied from the mockup are marked `blurbPlaceholder: true`.
+Edit `src/data/apps.ts`. `group: 'here'` is the app served by this site. Other apps are external: link a live site when the project has one, otherwise its repository. The Lab lists them in one grid, without category filters. Blurbs copied from the mockup are marked `blurbPlaceholder: true`.
 
 The DB Simulator has one canonical URL: `/dbsim/`. `public/_redirects` proxies that path to `https://origin-pod.github.io/Origin-DB-Simulator/`. The source repository stays `https://github.com/Origin-pod/Origin-DB-Simulator`.
 
