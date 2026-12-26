@@ -208,7 +208,7 @@
     var type = res.headers.get('content-type') || '';
     if (type.indexOf('json') === -1) return 'The sealed shelves are closed. Enter again, then retry.';
     var payload = await res.json().catch(function () { return {}; });
-    return payload.error || 'Save failed.';
+    return payload.error || ('Save failed (' + res.status + ').');
   }
 
   // Keep in step with safeEditorReturn in netlify/edge-shared/admin-files.js.
