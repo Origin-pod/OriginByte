@@ -20,6 +20,13 @@ import {
   sanitizeLabEntries,
   setFolderVisibility,
 } from '../edge-shared/admin-files.js';
+import {
+  githubErrorText,
+  githubLogLine,
+  redactSecrets,
+  safeGithubMessage,
+  trimGithubToken,
+} from '../edge-shared/github-errors.js';
 
 const REPO = 'Origin-pod/OriginByte';
 
@@ -35,7 +42,7 @@ function json(data, status = 200) {
 }
 
 function branchName() {
-  const name = Netlify.env.get('GITHUB_BRANCH') || 'master';
+  const name = String(Netlify.env.get('GITHUB_BRANCH') || 'master').trim() || 'master';
   if (!/^[A-Za-z0-9._/-]{1,120}$/.test(name)) return null;
   if (name.includes('..') || name.startsWith('/') || name.endsWith('/') || name.includes('//')) return null;
   return name;
@@ -62,18 +69,10 @@ function decodeBase64(value) {
   return new TextDecoder().decode(bytes);
 }
 
-function safeGithubMessage(status, message) {
-  const text = String(message || '')
-    .replace(/ghp_[A-Za-z0-9]+/g, '')
-    .replace(/github_pat_[A-Za-z0-9_]+/g, '')
-    .slice(0, 180);
-  if (status === 401 || status === 403) {
-    return 'GitHub rejected GITHUB_TOKEN. It needs Contents: Read and write on Origin-pod/OriginByte.';
-  }
-  if (/identical/i.test(text)) return 'identical';
-  if (status === 409) return 'That file changed on GitHub. Open it again, then save.';
-  if (status === 404) return 'GitHub could not find that file on the configured branch.';
-  return text || 'GitHub returned an error.';
+function githubFailure(action, res, data) {
+  const message = safeGithubMessage(res.status, githubErrorText(data), res.headers);
+  console.error(githubLogLine(action, res.status, message, res.headers));
+  return new Error(message);
 }
 
 function commitUrl(data) {
@@ -86,11 +85,17 @@ function commitUrl(data) {
 
 async function github(token, path, init = {}) {
   const headers = new Headers(init.headers || {});
-  headers.set('Authorization', `Bearer ${token}`);
+  headers.set('Authorization', `Bearer ${trimGithubToken(token)}`);
   headers.set('Accept', 'application/vnd.github+json');
   headers.set('X-GitHub-Api-Version', '2022-11-28');
   headers.set('User-Agent', 'originbyte-void-admin');
-  return fetch(`https://api.github.com${path}`, { ...init, headers, redirect: 'manual' });
+  try {
+    return await fetch(`https://api.github.com${path}`, { ...init, headers, redirect: 'manual' });
+  } catch (error) {
+    const detail = redactSecrets(error && error.message ? error.message : 'GitHub request failed.');
+    console.error(githubLogLine('fetch', 0, detail));
+    throw new Error('Could not reach GitHub.');
+  }
 }
 
 async function readRepoFile(token, branch, path) {
@@ -99,14 +104,24 @@ async function readRepoFile(token, branch, path) {
     token,
     `/repos/${REPO}/contents/${encodeRepoPath(path)}?ref=${encodeURIComponent(branch)}`,
   );
-  if (res.status === 301 || res.status === 302) throw new Error('GitHub redirected the contents request.');
+  if (res.status === 301 || res.status === 302) {
+    console.error(githubLogLine(`read ${path}`, res.status, 'GitHub redirected the contents request.', res.headers));
+    throw new Error('GitHub redirected the contents request.');
+  }
   if (res.status === 404) return null;
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(safeGithubMessage(res.status, data.message));
+  if (!res.ok) throw githubFailure(`read ${path}`, res, data);
   if (!data || data.type !== 'file' || typeof data.content !== 'string' || typeof data.sha !== 'string') {
+    console.error(githubLogLine(`read ${path}`, res.status, 'GitHub returned an unexpected file response.', res.headers));
     throw new Error('GitHub returned an unexpected file response.');
   }
-  return { sha: data.sha, text: decodeBase64(data.content) };
+  try {
+    return { sha: data.sha, text: decodeBase64(data.content) };
+  } catch (error) {
+    const detail = redactSecrets(error && error.message ? error.message : 'decode failed');
+    console.error(githubLogLine(`read ${path}`, res.status, `Could not decode GitHub file content (${detail}).`, res.headers));
+    throw new Error('Could not decode GitHub file content.');
+  }
 }
 
 async function writeRepoFile(token, branch, path, text, sha, message) {
@@ -122,12 +137,16 @@ async function writeRepoFile(token, branch, path, text, sha, message) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
-  if (res.status === 301 || res.status === 302) throw new Error('GitHub redirected the contents request.');
+  if (res.status === 301 || res.status === 302) {
+    console.error(githubLogLine(`write ${path}`, res.status, 'GitHub redirected the contents request.', res.headers));
+    throw new Error('GitHub redirected the contents request.');
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const message = safeGithubMessage(res.status, data.message);
-    if (message === 'identical') return { unchanged: true, url: '', sha: sha || '' };
-    throw new Error(message);
+    if (safeGithubMessage(res.status, githubErrorText(data), res.headers) === 'identical') {
+      return { unchanged: true, url: '', sha: sha || '' };
+    }
+    throw githubFailure(`write ${path}`, res, data);
   }
   return { unchanged: false, url: commitUrl(data), sha: data.commit?.sha || '' };
 }
@@ -309,6 +328,27 @@ async function getFolders(token, branch) {
   return json({ folders: visibility.config.folders });
 }
 
+async function getHealth(token, branch) {
+  const repo = await github(token, `/repos/${REPO}`);
+  const repoData = await repo.json().catch(() => ({}));
+  if (!repo.ok) throw githubFailure('health repo', repo, repoData);
+
+  const contents = await github(
+    token,
+    `/repos/${REPO}/contents/${encodeRepoPath(VISIBILITY_PATH)}?ref=${encodeURIComponent(branch)}`,
+  );
+  const contentsData = await contents.json().catch(() => ({}));
+  if (contents.status !== 404 && !contents.ok) throw githubFailure('health contents', contents, contentsData);
+
+  return json({
+    ok: true,
+    repo: REPO,
+    branch,
+    token: 'set',
+    contents: contents.status === 404 ? 'missing' : 'readable',
+  });
+}
+
 async function putFolders(token, branch, request) {
   const body = await readJson(request);
   if (body.error) return json({ error: body.error }, 400);
@@ -336,7 +376,7 @@ async function putFolders(token, branch, request) {
 }
 
 async function route(request) {
-  const token = Netlify.env.get('GITHUB_TOKEN') || '';
+  const token = trimGithubToken(Netlify.env.get('GITHUB_TOKEN'));
   if (!token) return missingToken();
   const branch = branchName();
   if (!branch) return json({ error: 'GITHUB_BRANCH is not a valid branch name.' }, 500);
@@ -349,7 +389,13 @@ async function route(request) {
     '/api/void-admin/file',
     '/api/void-admin/lab',
     '/api/void-admin/folders',
+    '/api/void-admin/health',
+    '/api/void-admin/status',
   ]);
+  if (pathname === '/api/void-admin/health' || pathname === '/api/void-admin/status') {
+    if (request.method !== 'GET') return json({ error: 'Use GET.' }, 405);
+    return getHealth(token, branch);
+  }
   if (routes.has(pathname) && request.method !== 'GET' && request.method !== 'PUT') {
     return json({ error: 'Use GET or PUT.' }, 405);
   }
@@ -375,8 +421,9 @@ export default async (request, context) => {
   try {
     return await route(request);
   } catch (error) {
-    const message = error && error.message ? String(error.message) : 'The admin API failed.';
-    return json({ error: message.slice(0, 240) }, 500);
+    const message = redactSecrets(error && error.message ? String(error.message) : 'The admin API failed.');
+    console.error(githubLogLine('admin', 500, message));
+    return json({ error: message.slice(0, 400) }, 500);
   }
 };
 
@@ -387,5 +434,7 @@ export const config = {
     '/api/void-admin/file',
     '/api/void-admin/lab',
     '/api/void-admin/folders',
+    '/api/void-admin/health',
+    '/api/void-admin/status',
   ],
 };
