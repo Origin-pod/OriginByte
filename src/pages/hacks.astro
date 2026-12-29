@@ -14,7 +14,7 @@ import { apps, opensLiveSite } from '../data/apps';
       {apps.map((app) => (
         <a
           class="row"
-          id={app.group === 'here' ? 'db' : undefined}
+          id={!app.external ? 'db' : undefined}
           href={app.href}
           target={app.external ? '_blank' : undefined}
           rel={app.external ? 'noopener noreferrer' : undefined}
@@ -22,7 +22,7 @@ import { apps, opensLiveSite } from '../data/apps';
         >
           <span class="t">{app.title}</span>
           <span class="d">{app.blurb}</span>
-          <span class="m">{app.group === 'here' ? 'here' : opensLiveSite(app) ? 'live' : 'repo'}</span>
+          <span class="m">{!app.external ? 'here' : opensLiveSite(app) ? 'live' : 'repo'}</span>
         </a>
       ))}
     </div>

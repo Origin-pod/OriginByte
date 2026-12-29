@@ -510,10 +510,21 @@
       else apply({ view: 'index', depth: 0 });
     }
 
+    function resetLinkForm() {
+      editingLab = null;
+      document.getElementById('lab-title').value = '';
+      document.getElementById('lab-href').value = '';
+      document.getElementById('lab-blurb').value = '';
+      document.getElementById('lab-category').value = 'Resources';
+      document.getElementById('lab-on-lab').checked = false;
+      setLabVisibility(false);
+      labStatus.textContent = '';
+      labStatus.className = 'status';
+    }
+
     function openAdd() {
       slugLocked = false;
       slugTouched = false;
-      editingLab = null;
       extra = [];
       folderEl.disabled = false;
       folderEl.value = 'writings';
@@ -525,6 +536,7 @@
       bodyEl.value = '';
       saveStatus.textContent = '';
       saveStatus.className = 'status';
+      resetLinkForm();
       syncFolder();
       setDocMode('edit');
       push({ view: 'choose' });
@@ -559,7 +571,10 @@
     document.getElementById('compose-back').addEventListener('click', goBack);
     document.getElementById('page-back').addEventListener('click', goBack);
     document.getElementById('link-back').addEventListener('click', goBack);
-    document.getElementById('mode-link').addEventListener('click', function () { push({ view: 'link' }); });
+    document.getElementById('mode-link').addEventListener('click', function () {
+      if (editingLab === null) resetLinkForm();
+      push({ view: 'link' });
+    });
     document.getElementById('mode-page').addEventListener('click', function () {
       syncFolder();
       setDocMode('edit');
@@ -628,11 +643,97 @@
       }
     });
 
-    function groupLabel(group) {
-      if (group === 'here') return 'here';
-      if (group === 'ou') return 'origin';
-      if (group === 'sq') return 'elsewhere';
-      return '';
+    function categoryKey(category) {
+      return String(category || '')
+        .toLowerCase()
+        .normalize('NFKD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '');
+    }
+
+    function labCategories() {
+      var seen = {};
+      var list = [];
+      lab.forEach(function (entry) {
+        var label = String(entry.category || '').trim();
+        if (!label || seen[label]) return;
+        seen[label] = true;
+        list.push(label);
+      });
+      list.sort(function (a, b) { return a.localeCompare(b); });
+      return list;
+    }
+
+    function setLabVisibility(isPrivate) {
+      document.getElementById('lab-vis-public').setAttribute('aria-pressed', isPrivate ? 'false' : 'true');
+      document.getElementById('lab-vis-private').setAttribute('aria-pressed', isPrivate ? 'true' : 'false');
+    }
+
+    function labVisibilityPrivate() {
+      return document.getElementById('lab-vis-private').getAttribute('aria-pressed') === 'true';
+    }
+
+    function refreshCategoryList() {
+      var dataList = document.getElementById('lab-category-list');
+      if (!dataList) return;
+      dataList.replaceChildren();
+      labCategories().forEach(function (label) {
+        var option = document.createElement('option');
+        option.value = label;
+        dataList.append(option);
+      });
+    }
+
+    function renderLabFilter() {
+      var host = document.getElementById('lab-filter');
+      var section = document.getElementById('lab-list') && document.getElementById('lab-list').parentElement;
+      var cats = labCategories();
+      if (!cats.length) {
+        if (host) host.remove();
+        return;
+      }
+      if (!host && section) {
+        host = document.createElement('div');
+        host.className = 'chips';
+        host.id = 'lab-filter';
+        host.setAttribute('role', 'group');
+        host.setAttribute('aria-label', 'Filter links by category');
+        section.insertBefore(host, document.getElementById('lab-list'));
+      }
+      if (!host) return;
+      var current = host.querySelector('button[aria-pressed="true"]');
+      var selected = current ? current.getAttribute('data-lab-filter') : 'all';
+      if (selected !== 'all' && cats.every(function (label) { return categoryKey(label) !== selected; })) {
+        selected = 'all';
+      }
+      host.replaceChildren();
+      function addChip(value, label) {
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.setAttribute('data-lab-filter', value);
+        button.setAttribute('aria-pressed', value === selected ? 'true' : 'false');
+        button.textContent = label;
+        host.append(button);
+      }
+      addChip('all', 'All');
+      cats.forEach(function (label) { addChip(categoryKey(label), label); });
+      applyLabFilter(selected);
+    }
+
+    function applyLabFilter(selected) {
+      var value = selected || 'all';
+      var list = document.getElementById('lab-list');
+      if (!list) return;
+      Array.prototype.forEach.call(list.children, function (li) {
+        var cat = li.getAttribute('data-cat') || '_';
+        li.hidden = !(value === 'all' || cat === value);
+      });
+      var host = document.getElementById('lab-filter');
+      if (!host) return;
+      Array.prototype.forEach.call(host.querySelectorAll('button'), function (button) {
+        button.setAttribute('aria-pressed', button.getAttribute('data-lab-filter') === value ? 'true' : 'false');
+      });
     }
 
     function renderLab() {
@@ -640,6 +741,8 @@
       list.replaceChildren();
       lab.forEach(function (entry, index) {
         var li = document.createElement('li');
+        var category = String(entry.category || '').trim();
+        li.setAttribute('data-cat', categoryKey(category) || '_');
         var main = document.createElement('div');
         main.className = 'lab-main';
         var link = document.createElement('a');
@@ -655,7 +758,10 @@
         main.append(link, blurb);
         var meta = document.createElement('span');
         meta.className = 'when';
-        meta.textContent = groupLabel(entry.group);
+        meta.textContent = category;
+        var vis = document.createElement('span');
+        vis.className = entry.visibility === 'private' ? 'badge private' : 'badge';
+        vis.textContent = entry.visibility === 'private' ? 'Private' : 'Public';
         var edit = document.createElement('button');
         edit.type = 'button';
         edit.className = 'textbtn';
@@ -666,11 +772,13 @@
         remove.className = 'textbtn';
         remove.setAttribute('data-lab-del', String(index));
         remove.textContent = 'Delete';
-        li.append(main, meta, edit, remove);
+        li.append(main, meta, vis, edit, remove);
         list.append(li);
       });
-      var count = list.parentElement.querySelector('.count');
+      var count = document.getElementById('lab-count') || list.parentElement.querySelector('.count');
       if (count) count.textContent = String(lab.length);
+      refreshCategoryList();
+      renderLabFilter();
     }
 
     async function putLab(entries) {
@@ -716,12 +824,17 @@
       }
     }
 
+    document.getElementById('lab-vis-public').addEventListener('click', function () { setLabVisibility(false); });
+    document.getElementById('lab-vis-private').addEventListener('click', function () { setLabVisibility(true); });
+
     document.getElementById('link-form').addEventListener('submit', function (event) {
       event.preventDefault();
       var title = document.getElementById('lab-title').value.trim();
       var href = document.getElementById('lab-href').value.trim();
       var blurb = document.getElementById('lab-blurb').value.trim();
-      var group = document.getElementById('lab-group').value;
+      var category = document.getElementById('lab-category').value.trim();
+      var visibility = labVisibilityPrivate() ? 'private' : 'public';
+      var onLab = document.getElementById('lab-on-lab').checked;
       if (!title || !href) {
         labStatus.className = 'status err';
         labStatus.textContent = 'Add a title and a URL.';
@@ -729,13 +842,23 @@
       }
       var next = lab.slice();
       if (editingLab === null) {
-        var created = { title: title, blurb: blurb, href: href };
-        if (group) created.group = group;
-        next.push(created);
+        next.push({
+          title: title,
+          blurb: blurb,
+          href: href,
+          category: category,
+          visibility: visibility,
+          lab: onLab,
+        });
       } else {
-        var previous = Object.assign({}, lab[editingLab], { title: title, blurb: blurb, href: href });
-        if (group) previous.group = group;
-        next[editingLab] = previous;
+        next[editingLab] = Object.assign({}, lab[editingLab], {
+          title: title,
+          blurb: blurb,
+          href: href,
+          category: category,
+          visibility: visibility,
+          lab: onLab,
+        });
       }
       putLab(next);
     });
@@ -751,7 +874,9 @@
         document.getElementById('lab-title').value = entry.title || '';
         document.getElementById('lab-href').value = entry.href || '';
         document.getElementById('lab-blurb').value = entry.blurb || '';
-        document.getElementById('lab-group').value = entry.group || '';
+        document.getElementById('lab-category').value = entry.category || '';
+        setLabVisibility(entry.visibility === 'private');
+        document.getElementById('lab-on-lab').checked = entry.lab === true;
         push({ view: 'link' });
         return;
       }
@@ -765,6 +890,11 @@
     });
 
     document.getElementById('view-index').addEventListener('click', async function (event) {
+      var filter = closest(event, '[data-lab-filter]');
+      if (filter) {
+        applyLabFilter(filter.getAttribute('data-lab-filter') || 'all');
+        return;
+      }
       var button = closest(event, '[data-folder-private]');
       if (!button) return;
       event.preventDefault();

@@ -18,7 +18,8 @@ npm run build
 | --- | --- |
 | `/` | Home. Card fan, letter, search. |
 | `/work/` | Résumé, from `src/data/resume.ts`. |
-| `/hacks/` | The Lab, from `src/data/apps.ts`. |
+| `/hacks/` | The Lab — own projects from `src/data/lab.json` (`lab: true`). |
+| `/links/` | The Links shelf — every public link, with a category filter. |
 | `/notes/` | Notes index. Individual notes stay on Starlight at `/notes/...`. |
 | `/blog/` | The eight essays. URLs are unchanged. |
 | `/library/` | Reading list. Title, optional author, and a status. |
@@ -41,9 +42,14 @@ Private shelves (`theoretical-physics`, `quantum-computing`, `handbooks`) defaul
 
 The sample note `/notes/databases/b-trees-vs-lsm/` includes the write-ratio slider. The B-tree key-drop animation lives on the Lab feature, which is the figure the mockup animates.
 
-## Add an app
+## Add a link or app
 
-Edit `src/data/lab.json`, or add the link from the sealed shelves. `group: 'here'` is the app served by this site. Other apps are external: link a live site when the project has one, otherwise its repository. `src/data/apps.ts` maps each entry's icon. The Lab is one list, without category filters. Blurbs copied from the mockup are marked `blurbPlaceholder: true`.
+Edit `src/data/lab.json`, or add the link from the sealed shelves. One file feeds both the Links shelf (`/links/`) and the Lab (`/hacks/`).
+
+- `category` is a freeform label (pick an existing one or type a new one). Own builds use **Projects**; bookmarks and similar use **Resources**. The Links page filters by the categories in use.
+- `visibility` is `public` or `private`. Private links never appear in the public build — not in page HTML, search, sitemap, or client data. They stay inside Sealed Shelves. Existing links default to public.
+- `lab: true` also lists the link on the Lab page of own projects. New resource links default to category **Resources**, Lab off (`lab: false`).
+- Site paths (like `/dbsim/`) are on-site; `https://` URLs open externally. `src/data/apps.ts` maps icons and strips private entries before any public page reads them. Blurbs copied from the mockup are marked `blurbPlaceholder: true`.
 
 The DB Simulator has one canonical URL: `/dbsim/`. `public/_redirects` proxies that path to `https://origin-pod.github.io/Origin-DB-Simulator/`. The source repository stays `https://github.com/Origin-pod/Origin-DB-Simulator`.
 

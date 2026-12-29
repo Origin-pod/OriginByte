@@ -70,14 +70,14 @@ const fmt = (date?: Date) =>
           <a class="row" href={app.href} target={app.external ? '_blank' : undefined} rel={app.external ? 'noopener noreferrer' : undefined} data-s={`${app.title} ${app.blurb}`}>
             <span class="t">{app.title}</span>
             <span class="d">{app.title === 'DB Simulator' ? 'Build a database from parts: LSM and B-trees, MVCC or 2PL, WAL with ARIES' : app.blurb}</span>
-            <span class="m">{app.group === 'here' ? 'here' : opensLiveSite(app) ? 'live' : 'repo'}</span>
+            <span class="m">{!app.external ? 'here' : opensLiveSite(app) ? 'live' : 'repo'}</span>
           </a>
         ))}
       </div>
     </section>
 
     <section data-sec="notes" data-r>
-      <div class="sh"><h2><span>03</span>Notes</h2><a href="/notes/">open the wiki <span class="arr">↗</span></a></div>
+      <div class="sh"><h2><span>04</span>Notes</h2><a href="/notes/">open the wiki <span class="arr">↗</span></a></div>
       <div class="list">
         {publicShelves.map((id) => {
           const shelf = shelfMeta[id];
@@ -93,7 +93,7 @@ const fmt = (date?: Date) =>
     </section>
 
     <section data-sec="writing" data-r>
-      <div class="sh"><h2><span>04</span>Writing</h2><a href="/blog/">all posts <span class="arr">↗</span></a></div>
+      <div class="sh"><h2><span>05</span>Writing</h2><a href="/blog/">all posts <span class="arr">↗</span></a></div>
       <div class="list">
         {homePosts.map(({ post, meta }) => (
           <a class="row" href={`/blog/${post.id}/`} data-s={`${meta.short} ${meta.dek}`}>

@@ -1,8 +1,8 @@
 import entries from './lab.json';
 
-export type AppGroup = 'here' | 'ou' | 'sq';
+export type LinkVisibility = 'public' | 'private';
 
-export interface LabApp {
+export interface LabLink {
   title: string;
   /** TODO(owner): placeholder blurbs are still marked blurbPlaceholder. */
   blurb: string;
@@ -10,14 +10,30 @@ export interface LabApp {
   blurbPlaceholder?: true;
   href: string;
   external?: boolean;
-  group: AppGroup;
+  /** Freeform shelf category. Empty means uncategorized. */
+  category: string;
+  /** Stable filter key derived from category. */
+  categoryId: string;
+  visibility: LinkVisibility;
+  /** When true, the link also appears on the Lab page of own projects. */
+  lab: boolean;
   swatch: 'verm' | 'sand' | 'moss' | 'blue' | 'black' | 'lilac' | 'cream' | 'rose';
   icon: string;
 }
 
 /** Deployed sites open in a new tab. Repositories stay on GitHub. */
-export function opensLiveSite(app: LabApp): boolean {
+export function opensLiveSite(app: Pick<LabLink, 'external' | 'href'>): boolean {
   return Boolean(app.external && !/github\.com/i.test(app.href));
+}
+
+/** Stable filter key for a freeform category label. Matches admin-files.categoryKey. */
+export function categoryKey(category: string): string {
+  return String(category ?? '')
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
 }
 
 const I = {
@@ -38,16 +54,10 @@ const I = {
 };
 
 const swatches = ['verm', 'sand', 'moss', 'blue', 'black', 'lilac', 'cream', 'rose'] as const;
-const groups = ['here', 'ou', 'sq'] as const;
 
-function swatchOf(value: string, title: string): LabApp['swatch'] {
-  if ((swatches as readonly string[]).includes(value)) return value as LabApp['swatch'];
+function swatchOf(value: string, title: string): LabLink['swatch'] {
+  if ((swatches as readonly string[]).includes(value)) return value as LabLink['swatch'];
   throw new Error(`Unknown swatch for ${title}`);
-}
-
-function groupOf(value: string, title: string): AppGroup {
-  if ((groups as readonly string[]).includes(value)) return value as AppGroup;
-  throw new Error(`Unknown lab group for ${title}`);
 }
 
 function iconOf(value: string, title: string): string {
@@ -55,14 +65,42 @@ function iconOf(value: string, title: string): string {
   throw new Error(`Unknown icon for ${title}`);
 }
 
-/** Apps that run on this site, then apps that live elsewhere. Titles, URLs, and descriptions live in lab.json. */
-export const apps: LabApp[] = entries.map((entry) => ({
-  title: entry.title,
-  blurb: entry.blurb,
-  ...(entry.blurbPlaceholder ? { blurbPlaceholder: true as const } : {}),
-  href: entry.href,
-  ...(entry.external ? { external: true } : {}),
-  group: groupOf(entry.group, entry.title),
-  swatch: swatchOf(entry.swatch, entry.title),
-  icon: iconOf(entry.icon, entry.title),
-}));
+function asLink(entry: (typeof entries)[number]): LabLink {
+  const category = typeof entry.category === 'string' ? entry.category : '';
+  return {
+    title: entry.title,
+    blurb: entry.blurb,
+    ...(entry.blurbPlaceholder ? { blurbPlaceholder: true as const } : {}),
+    href: entry.href,
+    ...(entry.external ? { external: true } : {}),
+    category,
+    categoryId: categoryKey(category),
+    visibility: entry.visibility === 'private' ? 'private' : 'public',
+    lab: entry.lab === true,
+    swatch: swatchOf(entry.swatch, entry.title),
+    icon: iconOf(entry.icon, entry.title),
+  };
+}
+
+const allLinks: LabLink[] = entries.map(asLink);
+
+/**
+ * Public Links shelf. Private entries stay out of the public build entirely —
+ * they are only rendered inside Sealed Shelves from the raw lab.json file.
+ */
+export const links: LabLink[] = allLinks.filter((entry) => entry.visibility !== 'private');
+
+/** Own projects on the Lab page. Subset of public links with lab: true. */
+export const apps: LabLink[] = links.filter((entry) => entry.lab);
+
+/** Categories currently used by public links, for the shelf filter. */
+export const linkCategories: { id: string; label: string }[] = (() => {
+  const seen = new Map<string, string>();
+  for (const entry of links) {
+    if (!entry.categoryId) continue;
+    if (!seen.has(entry.categoryId)) seen.set(entry.categoryId, entry.category);
+  }
+  return [...seen.entries()]
+    .map(([id, label]) => ({ id, label }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+})();
