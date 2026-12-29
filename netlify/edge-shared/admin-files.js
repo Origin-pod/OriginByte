@@ -74,7 +74,10 @@ const ICONS = new Set([
   'plus', 'dash', 'bookmark', 'die', 'cube', 'book',
 ]);
 const SWATCHES = new Set(['verm', 'sand', 'moss', 'blue', 'black', 'lilac', 'cream', 'rose']);
-const GROUPS = new Set(['here', 'ou', 'sq']);
+/** Legacy lab.json group values, mapped to freeform categories. */
+const LEGACY_GROUPS = Object.freeze({ here: 'here', ou: 'origin', sq: 'elsewhere' });
+export const MAX_LAB_LINKS = 200;
+export const MAX_CATEGORY_LENGTH = 40;
 
 function isSlug(value) {
   return typeof value === 'string' && value.length >= 1 && value.length <= 80 && SLUG.test(value);
@@ -434,9 +437,57 @@ function cleanHref(value) {
   return href;
 }
 
+/** Stable filter key for a freeform category label. */
+export function categoryKey(category) {
+  return String(category ?? '')
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+function cleanCategory(value) {
+  const text = String(value ?? '')
+    .trim()
+    .replace(/\s+/g, ' ');
+  if (!text) return '';
+  if (text.length > MAX_CATEGORY_LENGTH) return null;
+  if (/[\u0000-\u001f\u007f<>{}[\]\\`]/.test(text)) return null;
+  return text;
+}
+
+function resolveCategory(item) {
+  if (Object.prototype.hasOwnProperty.call(item, 'category')) {
+    return cleanCategory(item.category);
+  }
+  const legacy = LEGACY_GROUPS[item.group];
+  if (legacy) return legacy;
+  return '';
+}
+
+function resolveVisibility(item) {
+  if (item.visibility === 'private' || item.private === true) return 'private';
+  if (item.visibility === 'public' || item.private === false) return 'public';
+  if (item.visibility == null && item.private == null) return 'public';
+  return null;
+}
+
+function resolveLabFlag(item) {
+  if (item.lab === true) return true;
+  if (item.lab === false) return false;
+  if (item.lab == null) return Object.prototype.hasOwnProperty.call(LEGACY_GROUPS, item.group);
+  return null;
+}
+
+/** Public build helper: private links never leave the sealed shelves. */
+export function isPublicLabEntry(entry) {
+  return Boolean(entry && entry.visibility !== 'private');
+}
+
 export function sanitizeLabEntries(input) {
   if (!Array.isArray(input)) return { error: 'Links must be a list.' };
-  if (input.length > 80) return { error: 'That is too many links.' };
+  if (input.length > MAX_LAB_LINKS) return { error: 'That is too many links.' };
   const entries = [];
   for (const item of input) {
     if (!item || typeof item !== 'object') return { error: 'Each link needs a title and a URL.' };
@@ -447,8 +498,15 @@ export function sanitizeLabEntries(input) {
     if (blurb === null) return { error: 'Keep each description under 400 characters.' };
     const href = cleanHref(item.href);
     if (!href) return { error: `"${title}" needs an http(s) URL or a site path.` };
+    const category = resolveCategory(item);
+    if (category === null) {
+      return { error: `Keep each category under ${MAX_CATEGORY_LENGTH} characters, without markup.` };
+    }
+    const visibility = resolveVisibility(item);
+    if (visibility === null) return { error: 'Visibility must be public or private.' };
+    const lab = resolveLabFlag(item);
+    if (lab === null) return { error: 'Lab must be on or off.' };
     const external = /^https?:\/\//i.test(href);
-    const group = GROUPS.has(item.group) ? item.group : external ? 'sq' : 'here';
     const swatch = SWATCHES.has(item.swatch) ? item.swatch : 'sand';
     const icon = ICONS.has(item.icon) ? item.icon : 'plus';
     /** @type {Record<string, string | boolean>} */
@@ -456,7 +514,9 @@ export function sanitizeLabEntries(input) {
     if (item.blurbPlaceholder === true) entry.blurbPlaceholder = true;
     entry.href = href;
     entry.external = external;
-    entry.group = group;
+    entry.category = category;
+    entry.visibility = visibility;
+    entry.lab = lab;
     entry.swatch = swatch;
     entry.icon = icon;
     entries.push(entry);

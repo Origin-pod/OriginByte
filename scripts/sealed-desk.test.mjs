@@ -46,7 +46,11 @@ test('sealed index keeps one heading each and parks forms off the list', async (
         pages: [],
       },
     ],
-    lab: [{ title: 'DB Simulator', href: '/dbsim/', blurb: 'here', group: 'here' }],
+    lab: [
+      { title: 'DB Simulator', href: '/dbsim/', blurb: 'here', category: 'here', visibility: 'public', lab: true },
+      { title: 'Private note', href: 'https://example.com/p', blurb: '', category: 'reading', visibility: 'private', lab: false },
+      { title: 'Gallery', href: 'https://example.com/g', blurb: '', category: 'elsewhere', visibility: 'public', lab: false },
+    ],
   });
 
   const visible = html.slice(html.indexOf('<main>'), html.indexOf('id="view-compose"'));
@@ -58,6 +62,18 @@ test('sealed index keeps one heading each and parks forms off the list', async (
   assert.match(html, /id="add-open"/);
   assert.match(html, /value="projects\/hacks"/);
   assert.match(html, /value="writings"/);
+  assert.match(html, /id="lab-filter"/);
+  assert.match(html, /data-lab-filter="all"/);
+  assert.match(html, /data-lab-filter="here"/);
+  assert.match(html, /data-lab-filter="reading"/);
+  assert.match(html, /data-lab-filter="elsewhere"/);
+  assert.match(html, /id="lab-category"/);
+  assert.match(html, /id="lab-vis-public"/);
+  assert.match(html, /id="lab-vis-private"/);
+  assert.match(html, /id="lab-on-lab"/);
+  assert.match(html, /class="badge private">Private</);
+  assert.match(visible, /data-cat="reading"/);
+  assert.match(visible, /data-cat="elsewhere"/);
 
   const headings = headingTexts(visible);
   const counts = new Map();

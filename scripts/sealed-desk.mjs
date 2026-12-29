@@ -38,10 +38,11 @@ const CSS = `
   .count, .when, .path { color: var(--faint); font: 12px/1.4 ui-monospace, monospace; }
   .path { margin: 10px 0 0; }
   ul.entries { list-style: none; margin: 10px 0 0; padding: 0; }
-  ul.entries > li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 8px 18px; align-items: baseline; border-top: 1px solid var(--hair); padding: 12px 0; }
+  ul.entries > li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto auto; gap: 8px 14px; align-items: baseline; border-top: 1px solid var(--hair); padding: 12px 0; }
   ul.entries > li:last-child { border-bottom: 1px solid var(--hair); }
   ul.entries.notes > li { grid-template-columns: minmax(0, 1fr) auto auto; }
   ul.entries a.title-link { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  ul.entries > li[hidden] { display: none !important; }
   .textbtn { font-size: 13px; color: var(--faint); }
   .textbtn:hover { color: #d63c00; }
   .badge, .pill { font: 11px/1 var(--sans); letter-spacing: .03em; color: var(--faint); border: 1px solid var(--line); border-radius: 99px; padding: 4px 8px; }
@@ -49,6 +50,11 @@ const CSS = `
   .seg { display: inline-flex; gap: 14px; align-items: baseline; }
   .seg button { font-size: 13px; color: #b0aea8; padding: 0 0 2px; border-bottom: 1px solid transparent; }
   .seg button[aria-pressed="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 0; }
+  .chips button { font-size: 12px; color: var(--faint); border: 1px solid var(--line); border-radius: 99px; padding: 4px 10px; }
+  .chips button[aria-pressed="true"] { color: var(--ink); border-color: var(--ink); }
+  .check { display: flex; align-items: center; gap: 10px; margin: 22px 0 0; font-size: 13px; color: var(--ink); }
+  .check input { width: auto; accent-color: var(--ink); }
   .choices { display: grid; gap: 0; margin-top: 36px; border-top: 1px solid var(--hair); }
   .choices button { text-align: left; padding: 18px 0; border-bottom: 1px solid var(--hair); }
   .choices button b { display: block; color: var(--ink); font-weight: 500; }
@@ -95,7 +101,7 @@ const CSS = `
     main, main.doc { padding: 40px 20px 88px; }
     h1, .title, .prose h1 { font-size: 36px; }
     ul.entries > li { grid-template-columns: minmax(0, 1fr) auto auto; }
-    .when { display: none; }
+    ul.entries > li .when { display: none; }
     .bar { flex-wrap: wrap; }
   }
   @media (prefers-color-scheme: dark) {
@@ -151,8 +157,6 @@ function shownPrivate(folder, page) {
   return folder.private === true;
 }
 
-const GROUP_LABEL = { here: 'here', ou: 'origin', sq: 'elsewhere' };
-
 const FMT = `<div class="fmt" id="toolbar" role="toolbar" aria-label="Formatting">
   <button type="button" data-fmt="bold">Bold</button>
   <button type="button" data-fmt="italic">Italic</button>
@@ -163,6 +167,15 @@ const FMT = `<div class="fmt" id="toolbar" role="toolbar" aria-label="Formatting
   <button type="button" data-fmt="quote">Quote</button>
   <button type="button" data-fmt="list">List</button>
 </div>`;
+
+function categoryKey(category) {
+  return String(category ?? '')
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
 
 function fileRows(folder) {
   const writings = folder.id === WRITINGS_FOLDER;
@@ -180,13 +193,40 @@ function fileRows(folder) {
     .join('');
 }
 
+function labCategoryOptions(lab) {
+  const seen = new Set();
+  for (const entry of lab) {
+    const label = String(entry.category || '').trim();
+    if (label) seen.add(label);
+  }
+  return [...seen].sort((a, b) => a.localeCompare(b));
+}
+
+function labFilterChips(lab) {
+  const cats = labCategoryOptions(lab);
+  if (!cats.length) return '';
+  const buttons = [
+    '<button type="button" data-lab-filter="all" aria-pressed="true">All</button>',
+    ...cats.map(
+      (label) =>
+        `<button type="button" data-lab-filter="${escape(categoryKey(label))}" aria-pressed="false">${escape(label)}</button>`,
+    ),
+  ];
+  return `<div class="chips" id="lab-filter" role="group" aria-label="Filter links by category">${buttons.join('')}</div>`;
+}
+
 function labRows(lab) {
   return lab
     .map((entry, index) => {
       const external = /^https?:\/\//i.test(entry.href);
       const attrs = external ? ' target="_blank" rel="noreferrer"' : '';
-      const group = GROUP_LABEL[entry.group] ? `<span class="when">${escape(GROUP_LABEL[entry.group])}</span>` : '<span class="when"></span>';
-      return `<li><div class="lab-main"><a href="${escape(entry.href)}"${attrs}>${escape(entry.title)}</a><span class="d">${escape(entry.blurb || entry.href)}</span></div>${group}<button type="button" class="textbtn" data-lab-edit="${index}">Edit</button><button type="button" class="textbtn" data-lab-del="${index}">Delete</button></li>`;
+      const category = String(entry.category || '').trim();
+      const cat = category
+        ? `<span class="when">${escape(category)}</span>`
+        : '<span class="when"></span>';
+      const key = categoryKey(category) || '_';
+      const priv = entry.visibility === 'private';
+      return `<li data-cat="${escape(key)}"><div class="lab-main"><a href="${escape(entry.href)}"${attrs}>${escape(entry.title)}</a><span class="d">${escape(entry.blurb || entry.href)}</span></div>${cat}${badge(priv)}<button type="button" class="textbtn" data-lab-edit="${index}">Edit</button><button type="button" class="textbtn" data-lab-del="${index}">Delete</button></li>`;
     })
     .join('');
 }
@@ -269,12 +309,13 @@ export async function renderSealedIndex({ folders, lab }) {
   </div>
   <button type="button" class="add" id="add-open">+ Add</button>
 </header>
-<p class="lede">Writings, note shelves, and lab links. A folder sets the default. A file can still be public or private on its own.</p>
+<p class="lede">Writings, note shelves, and resource links. A folder sets the default. A file or link can still be public or private on its own.</p>
 <p class="status" id="folder-status" role="status"></p>
 <div id="view-index">
 ${folders.map(section).join('\n')}
 <section>
-  <div class="sh"><h2>Resource links</h2><span class="count">${lab.length}</span></div>
+  <div class="sh"><h2>Resource links</h2><span class="count" id="lab-count">${lab.length}</span></div>
+  ${labFilterChips(lab)}
   <ul class="entries" id="lab-list">${labRows(lab)}</ul>
   <p class="status" id="lab-index-status" role="status"></p>
 </section>
@@ -284,7 +325,7 @@ ${folders.map(section).join('\n')}
     <div class="bar"><button type="button" class="textbtn" id="compose-back">← Shelves</button></div>
     <h2 id="compose-heading">Add</h2>
     <div class="choices" id="mode-choice" role="group" aria-label="What to add">
-      <button type="button" id="mode-link" aria-pressed="false"><b>Add a resource link</b><span>Title, URL, and a short description for the Lab.</span></button>
+      <button type="button" id="mode-link" aria-pressed="false"><b>Add a resource link</b><span>Title, URL, and a short description for the Links shelf.</span></button>
       <button type="button" id="mode-page" aria-pressed="false"><b>Add a page in a folder</b><span>A Markdown page. Pick the folder and whether it is public.</span></button>
     </div>
     <p class="hint" id="mode-hint">Choose one. The shelves stay as they are until you do.</p>
@@ -297,13 +338,16 @@ ${folders.map(section).join('\n')}
     <input id="lab-href" name="href" type="text" maxlength="400" spellcheck="false" placeholder="https://">
     <label for="lab-blurb">Description</label>
     <input id="lab-blurb" name="blurb" type="text" maxlength="400">
-    <label for="lab-group">Category</label>
-    <select id="lab-group" name="group">
-      <option value="">No category</option>
-      <option value="here">On this site</option>
-      <option value="ou">Origin</option>
-      <option value="sq">Elsewhere</option>
-    </select>
+    <label for="lab-category">Category</label>
+    <input id="lab-category" name="category" type="text" maxlength="40" list="lab-category-list" placeholder="Pick one or type a new category">
+    <datalist id="lab-category-list">${labCategoryOptions(lab).map((label) => `<option value="${escape(label)}"></option>`).join('')}</datalist>
+    <div class="meta" style="margin-top:22px;padding-top:0;border:0">
+      <div class="seg" role="group" aria-label="Link visibility">
+        <button type="button" id="lab-vis-public" aria-pressed="true">Public</button>
+        <button type="button" id="lab-vis-private" aria-pressed="false">Private</button>
+      </div>
+    </div>
+    <label class="check"><input id="lab-on-lab" name="lab" type="checkbox"> Also show on the Lab page</label>
     <p class="status" id="lab-status" role="status"></p>
     <div class="bar"><button class="save" id="lab-submit" type="submit">Save</button></div>
   </form>

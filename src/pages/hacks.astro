@@ -22,7 +22,7 @@ import { apps, opensLiveSite } from '../data/apps';
         >
           <span class="t">{app.title}</span>
           <span class="d">{app.blurb}</span>
-          <span class="m">{app.group === 'here' ? 'here' : opensLiveSite(app) ? 'live' : 'repo'}</span>
+          <span class="m">{!app.external ? 'here' : opensLiveSite(app) ? 'live' : 'repo'}</span>
         </a>
       ))}
     </div>

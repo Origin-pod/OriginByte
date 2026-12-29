@@ -1,0 +1,44 @@
+---
+import IndexLayout from '../layouts/IndexLayout.astro';
+import SiteFooter from '../components/chrome/SiteFooter.astro';
+import { linkCategories, links, opensLiveSite } from '../data/apps';
+---
+
+<IndexLayout title="Links" page="links" description="A common shelf of links, kept in one place.">
+  <main class="col page" id="content">
+    <div class="eyebrow" data-r>03 · Links</div>
+    <h1 class="h1" data-r>A common shelf of <em>links.</em></h1>
+    <p class="lede" data-r>
+      {links.length} {links.length === 1 ? 'link' : 'links'}. Filter by category, or browse them all.
+    </p>
+
+    {linkCategories.length > 0 && (
+      <div class="chips" data-r data-filter="#link-list" role="group" aria-label="Filter by category">
+        <button type="button" aria-pressed="true" data-v="all">All</button>
+        {linkCategories.map((cat) => (
+          <button type="button" data-v={cat.id}>{cat.label}</button>
+        ))}
+      </div>
+    )}
+
+    <p class="empty">No links in that category.</p>
+
+    <div class="list apps" id="link-list" data-r>
+      {links.map((link) => (
+        <a
+          class="row"
+          href={link.href}
+          target={link.external ? '_blank' : undefined}
+          rel={link.external ? 'noopener noreferrer' : undefined}
+          data-cat={link.categoryId || '_'}
+          data-s={`${link.title} ${link.blurb} ${link.category}`}
+        >
+          <span class="t">{link.title}</span>
+          <span class="d">{link.blurb || link.href}</span>
+          <span class="m">{link.category || (!link.external ? 'here' : opensLiveSite(link) ? 'live' : 'repo')}</span>
+        </a>
+      ))}
+    </div>
+    <SiteFooter />
+  </main>
+</IndexLayout>

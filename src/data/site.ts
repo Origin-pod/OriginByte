@@ -25,9 +25,10 @@ export const nav = [
   { key: 'home', label: 'Index', href: '/', num: '00' },
   { key: 'work', label: 'Work', href: '/work/', num: '01' },
   { key: 'lab', label: 'Lab', href: '/hacks/', num: '02' },
-  { key: 'notes', label: 'Notes', href: '/notes/', num: '03' },
-  { key: 'writing', label: 'Writing', href: '/blog/', num: '04' },
-  { key: 'library', label: 'Library', href: '/library/', num: '05' },
+  { key: 'links', label: 'Links', href: '/links/', num: '03' },
+  { key: 'notes', label: 'Notes', href: '/notes/', num: '04' },
+  { key: 'writing', label: 'Writing', href: '/blog/', num: '05' },
+  { key: 'library', label: 'Library', href: '/library/', num: '06' },
 ] as const;
 
 export function navKey(page: string): string {

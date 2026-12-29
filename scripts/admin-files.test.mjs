@@ -19,9 +19,12 @@ import {
   defaultFolderPrivate,
   folderIsPrivate,
   formatFolderVisibility,
+  categoryKey,
   formatLab,
   isAllowedWritePath,
+  isPublicLabEntry,
   markdownWithoutDuplicateTitle,
+  MAX_LAB_LINKS,
   pageFilePath,
   parseFolderVisibility,
   parsePage,
@@ -270,13 +273,72 @@ test('lab links reject unsafe urls and round-trip the data file', async () => {
   assert.equal(sanitizeLabEntries([{ title: 'X', href: 'https://user:pass@example.com', blurb: '' }]).error !== undefined, true);
   assert.equal(sanitizeLabEntries([{ title: 'X', href: '/../secret', blurb: '' }]).error !== undefined, true);
   assert.equal(sanitizeLabEntries([{ title: 'X', href: '//evil.example', blurb: '' }]).error !== undefined, true);
-  const kept = sanitizeLabEntries([{ title: 'DB', href: '/dbsim/', blurb: 'here', group: 'here', swatch: 'moss', icon: 'nodes' }]);
+  assert.equal(
+    sanitizeLabEntries([{ title: 'X', href: 'https://example.com', blurb: '', category: 'a'.repeat(41) }]).error !== undefined,
+    true,
+  );
+  assert.equal(
+    sanitizeLabEntries([{ title: 'X', href: 'https://example.com', blurb: '', category: 'bad<cat>' }]).error !== undefined,
+    true,
+  );
+  assert.equal(
+    sanitizeLabEntries([{ title: 'X', href: 'https://example.com', blurb: '', visibility: 'secret' }]).error !== undefined,
+    true,
+  );
+  const kept = sanitizeLabEntries([
+    { title: 'DB', href: '/dbsim/', blurb: 'here', group: 'here', swatch: 'moss', icon: 'nodes' },
+  ]);
+  assert.equal(kept.error, undefined);
   assert.equal(kept.entries[0].href, '/dbsim/');
   assert.equal(kept.entries[0].external, false);
+  assert.equal(kept.entries[0].category, 'here');
+  assert.equal(kept.entries[0].visibility, 'public');
+  assert.equal(kept.entries[0].lab, true);
+  assert.equal(isPublicLabEntry(kept.entries[0]), true);
+
+  const privateLink = sanitizeLabEntries([
+    {
+      title: 'Secret',
+      href: 'https://example.com/secret',
+      blurb: '',
+      category: 'Reading',
+      visibility: 'private',
+      lab: false,
+    },
+  ]);
+  assert.equal(privateLink.error, undefined);
+  assert.equal(privateLink.entries[0].visibility, 'private');
+  assert.equal(privateLink.entries[0].lab, false);
+  assert.equal(privateLink.entries[0].category, 'Reading');
+  assert.equal(isPublicLabEntry(privateLink.entries[0]), false);
+  assert.equal(categoryKey('Reading'), 'reading');
+  assert.equal(categoryKey('On this site'), 'on-this-site');
+
+  const freeform = sanitizeLabEntries([
+    { title: 'Gallery', href: 'https://example.com', blurb: '', category: 'elsewhere', lab: false },
+  ]);
+  assert.equal(freeform.entries[0].lab, false);
+  assert.equal(freeform.entries[0].visibility, 'public');
+
+  assert.equal(MAX_LAB_LINKS, 200);
+  assert.equal(
+    sanitizeLabEntries(
+      Array.from({ length: MAX_LAB_LINKS + 1 }, (_, i) => ({
+        title: `L${i}`,
+        href: `https://example.com/${i}`,
+        blurb: '',
+      })),
+    ).error !== undefined,
+    true,
+  );
+
   const raw = await readFile(join(root, LAB_PATH), 'utf8');
   const cleaned = sanitizeLabEntries(JSON.parse(raw));
   assert.equal(cleaned.error, undefined);
   assert.equal(formatLab(cleaned.entries), raw);
+  assert.equal(cleaned.entries.every((entry) => entry.visibility === 'public' || entry.visibility === 'private'), true);
+  assert.equal(cleaned.entries.some((entry) => entry.lab === false), true);
+  assert.equal(cleaned.entries.every((entry) => typeof entry.category === 'string'), true);
 });
 
 test('the on-site editor opens allowlisted content files and returns only to the site', () => {
