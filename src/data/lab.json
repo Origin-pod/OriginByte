@@ -174,5 +174,16 @@
     "lab": false,
     "swatch": "sand",
     "icon": "plus"
+  },
+  {
+    "title": "Free Books",
+    "blurb": "",
+    "href": "https://allbooks-app.netlify.app/",
+    "external": true,
+    "category": "Resources",
+    "visibility": "private",
+    "lab": false,
+    "swatch": "sand",
+    "icon": "plus"
   }
 ]
