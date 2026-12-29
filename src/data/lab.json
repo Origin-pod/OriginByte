@@ -170,7 +170,7 @@
     "href": "https://startups.gallery/",
     "external": true,
     "category": "Resources",
-    "visibility": "public",
+    "visibility": "private",
     "lab": false,
     "swatch": "sand",
     "icon": "plus"
