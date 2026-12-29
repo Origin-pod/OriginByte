@@ -135,5 +135,14 @@
     "group": "sq",
     "swatch": "blue",
     "icon": "bookmark"
+  },
+  {
+    "title": "startup list",
+    "blurb": "",
+    "href": "https://startups.gallery/",
+    "external": true,
+    "group": "sq",
+    "swatch": "sand",
+    "icon": "plus"
   }
 ]
