@@ -14,7 +14,7 @@ import { apps, opensLiveSite } from '../data/apps';
       {apps.map((app) => (
         <a
           class="row"
-          id={app.group === 'here' ? 'db' : undefined}
+          id={!app.external ? 'db' : undefined}
           href={app.href}
           target={app.external ? '_blank' : undefined}
           rel={app.external ? 'noopener noreferrer' : undefined}

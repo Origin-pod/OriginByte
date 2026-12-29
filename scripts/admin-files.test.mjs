@@ -291,7 +291,7 @@ test('lab links reject unsafe urls and round-trip the data file', async () => {
   assert.equal(kept.error, undefined);
   assert.equal(kept.entries[0].href, '/dbsim/');
   assert.equal(kept.entries[0].external, false);
-  assert.equal(kept.entries[0].category, 'here');
+  assert.equal(kept.entries[0].category, 'Projects');
   assert.equal(kept.entries[0].visibility, 'public');
   assert.equal(kept.entries[0].lab, true);
   assert.equal(isPublicLabEntry(kept.entries[0]), true);
@@ -315,9 +315,10 @@ test('lab links reject unsafe urls and round-trip the data file', async () => {
   assert.equal(categoryKey('On this site'), 'on-this-site');
 
   const freeform = sanitizeLabEntries([
-    { title: 'Gallery', href: 'https://example.com', blurb: '', category: 'elsewhere', lab: false },
+    { title: 'Gallery', href: 'https://example.com', blurb: '', category: 'Resources', lab: false },
   ]);
   assert.equal(freeform.entries[0].lab, false);
+  assert.equal(freeform.entries[0].category, 'Resources');
   assert.equal(freeform.entries[0].visibility, 'public');
 
   assert.equal(MAX_LAB_LINKS, 200);
@@ -339,6 +340,9 @@ test('lab links reject unsafe urls and round-trip the data file', async () => {
   assert.equal(cleaned.entries.every((entry) => entry.visibility === 'public' || entry.visibility === 'private'), true);
   assert.equal(cleaned.entries.some((entry) => entry.lab === false), true);
   assert.equal(cleaned.entries.every((entry) => typeof entry.category === 'string'), true);
+  assert.equal(cleaned.entries.some((entry) => entry.category === 'Projects' && entry.lab === true), true);
+  assert.equal(cleaned.entries.some((entry) => entry.category === 'Resources' && entry.lab === false), true);
+  assert.equal(cleaned.entries.every((entry) => !['here', 'origin', 'elsewhere'].includes(entry.category)), true);
 });
 
 test('the on-site editor opens allowlisted content files and returns only to the site', () => {

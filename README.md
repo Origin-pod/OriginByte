@@ -46,9 +46,9 @@ The sample note `/notes/databases/b-trees-vs-lsm/` includes the write-ratio slid
 
 Edit `src/data/lab.json`, or add the link from the sealed shelves. One file feeds both the Links shelf (`/links/`) and the Lab (`/hacks/`).
 
-- `category` is a freeform label (pick an existing one or type a new one). The Links shelf filters by the categories in use.
+- `category` is a freeform label (pick an existing one or type a new one). Own builds use **Projects**; bookmarks and similar use **Resources**. The Links page filters by the categories in use.
 - `visibility` is `public` or `private`. Private links never appear in the public build — not in page HTML, search, sitemap, or client data. They stay inside Sealed Shelves. Existing links default to public.
-- `lab: true` also lists the link on the Lab page of own projects. New resource links default to the Links shelf only (`lab: false`).
+- `lab: true` also lists the link on the Lab page of own projects. New resource links default to category **Resources**, Lab off (`lab: false`).
 - Site paths (like `/dbsim/`) are on-site; `https://` URLs open externally. `src/data/apps.ts` maps icons and strips private entries before any public page reads them. Blurbs copied from the mockup are marked `blurbPlaceholder: true`.
 
 The DB Simulator has one canonical URL: `/dbsim/`. `public/_redirects` proxies that path to `https://origin-pod.github.io/Origin-DB-Simulator/`. The source repository stays `https://github.com/Origin-pod/Origin-DB-Simulator`.

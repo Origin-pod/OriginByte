@@ -339,8 +339,8 @@ ${folders.map(section).join('\n')}
     <label for="lab-blurb">Description</label>
     <input id="lab-blurb" name="blurb" type="text" maxlength="400">
     <label for="lab-category">Category</label>
-    <input id="lab-category" name="category" type="text" maxlength="40" list="lab-category-list" placeholder="Pick one or type a new category">
-    <datalist id="lab-category-list">${labCategoryOptions(lab).map((label) => `<option value="${escape(label)}"></option>`).join('')}</datalist>
+    <input id="lab-category" name="category" type="text" maxlength="40" list="lab-category-list" value="Resources" placeholder="Pick one or type a new category">
+    <datalist id="lab-category-list">${[...new Set(['Resources', 'Projects', ...labCategoryOptions(lab)])].map((label) => `<option value="${escape(label)}"></option>`).join('')}</datalist>
     <div class="meta" style="margin-top:22px;padding-top:0;border:0">
       <div class="seg" role="group" aria-label="Link visibility">
         <button type="button" id="lab-vis-public" aria-pressed="true">Public</button>

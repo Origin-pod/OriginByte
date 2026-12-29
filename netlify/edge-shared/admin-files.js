@@ -75,7 +75,8 @@ const ICONS = new Set([
 ]);
 const SWATCHES = new Set(['verm', 'sand', 'moss', 'blue', 'black', 'lilac', 'cream', 'rose']);
 /** Legacy lab.json group values, mapped to freeform categories. */
-const LEGACY_GROUPS = Object.freeze({ here: 'here', ou: 'origin', sq: 'elsewhere' });
+const LEGACY_GROUPS = Object.freeze({ here: 'Projects', ou: 'Projects', sq: 'Projects' });
+export const DEFAULT_LINK_CATEGORY = 'Resources';
 export const MAX_LAB_LINKS = 200;
 export const MAX_CATEGORY_LENGTH = 40;
 

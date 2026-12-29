@@ -515,7 +515,7 @@
       document.getElementById('lab-title').value = '';
       document.getElementById('lab-href').value = '';
       document.getElementById('lab-blurb').value = '';
-      document.getElementById('lab-category').value = '';
+      document.getElementById('lab-category').value = 'Resources';
       document.getElementById('lab-on-lab').checked = false;
       setLabVisibility(false);
       labStatus.textContent = '';
